@@ -23,6 +23,16 @@ Member profile edits and admin phone corrections sync back into the canonical
 profile and queue normal Sheets/device refreshes. Profile sync does not assign
 admission IDs or write payment records.
 
+Phone corrections update the linked member login in the same transaction and
+remove its previous login aliases. The corrected number becomes the primary
+login; the password, account ID, QR and membership history stay unchanged.
+If the new number already belongs to another account or its login alias, the
+whole correction is rejected with an account-conflict error. Resolve the duplicate
+account first rather than leaving the contact and login numbers inconsistent.
+An existing member login cannot have its contact cleared or changed to an invalid
+Indian mobile number. Apply `20261122010000_member_primary_login_phone` and run
+the rollback-only checks in `prisma/tests/member-primary-login-phone.sql`.
+
 ## Deployment
 
 1. Back up the current app database and source profiles. Restore the existing
@@ -62,5 +72,6 @@ its older production hash. Compare hashes privately; do not log or commit them.
 `AppSessionAlias`, `AppQrAlias` and `AppLoginAlias` retain compatibility for
 interim sessions, QR tokens and existing login numbers after ID reconciliation.
 Aliases cannot change a session's role/member or reactivate a disabled account.
+Login aliases are removed when a member's contact number is corrected.
 Source memberships/payment ledgers remain unchanged. Deduplicate reward keys
 after identity mapping so an initial BMI award is not counted twice.
