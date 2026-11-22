@@ -3,6 +3,7 @@ import { prisma } from "@/lib/database/prisma";
 import { getSession } from "@/lib/auth/session";
 import { ZenithLogo } from "@/components/brand/zenith-logo";
 import { MemberOnboardingForm } from "@/components/auth/member-onboarding-form";
+import { OnboardingBackButton } from "@/components/auth/onboarding-back-button";
 
 export default async function OnboardingPage() {
   const session = await getSession();
@@ -21,6 +22,7 @@ export default async function OnboardingPage() {
   return (
     <main className="flex min-h-dvh items-center justify-center px-5 py-10">
       <section className="w-full max-w-md">
+        <OnboardingBackButton />
         <ZenithLogo className="mx-auto max-w-[180px]" priority />
         <p className="mt-5 text-sm text-zenith-400">WELCOME, {user.member.fullName.toUpperCase()}</p>
         <h1 className="mt-1 text-3xl font-black">Finish setting up your account</h1>

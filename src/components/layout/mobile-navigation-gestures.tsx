@@ -21,6 +21,7 @@ export function MobileNavigationGestures() {
     }
 
     function touchStart(event: TouchEvent) {
+      start.current = null;
       if (event.touches.length !== 1 || editable(event.target)) return;
       const touch = event.touches[0];
       start.current = { x: touch.clientX, y: touch.clientY, atTop: window.scrollY <= 0, edge: touch.clientX <= EDGE_WIDTH };
@@ -46,7 +47,10 @@ export function MobileNavigationGestures() {
       const dx = touch.clientX - first.x;
       const dy = touch.clientY - first.y;
       if (first.edge && dx >= BACK_DISTANCE && Math.abs(dy) <= MAX_VERTICAL_DRIFT) {
-        router.back();
+        // Some screens need to clear the account session before going back.
+        const backButton = document.querySelector<HTMLButtonElement>("button[data-swipe-back]");
+        if (backButton) backButton.click();
+        else router.back();
         return;
       }
       if (first.atTop && dy >= REFRESH_DISTANCE) {
@@ -56,15 +60,20 @@ export function MobileNavigationGestures() {
       }
     }
 
+    function touchCancel() {
+      start.current = null;
+      setPull(0);
+    }
+
     window.addEventListener("touchstart", touchStart, { passive: true });
     window.addEventListener("touchmove", touchMove, { passive: true });
     window.addEventListener("touchend", touchEnd, { passive: true });
-    window.addEventListener("touchcancel", touchEnd, { passive: true });
+    window.addEventListener("touchcancel", touchCancel, { passive: true });
     return () => {
       window.removeEventListener("touchstart", touchStart);
       window.removeEventListener("touchmove", touchMove);
       window.removeEventListener("touchend", touchEnd);
-      window.removeEventListener("touchcancel", touchEnd);
+      window.removeEventListener("touchcancel", touchCancel);
     };
   }, [router]);
 
