@@ -25,11 +25,14 @@ Before release, update `CAPACITOR_SERVER_URL` or `capacitor.config.ts` if your p
 
 ## Command Line Build
 
+The step-counter test installer is version `1.0.14` (code `14`). Install a newly built APK to load `ZenithStepsPlugin`; website deployments do not add the plugin to an older installed wrapper. After installing, enable daily step counting and grant Physical activity permission. The first sensor sample is a baseline; walk with the phone to obtain subsequent samples. Rewards sync automatically when the session and internet connection are available.
+
 After Gradle dependencies are available locally:
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-22"
 cd android
+.\gradlew.bat assembleDebug
 .\gradlew.bat bundleRelease
 ```
 
@@ -47,6 +50,7 @@ The Android manifest includes:
 
 - `INTERNET` for loading the Vercel app and API.
 - `CAMERA` for staff QR scanning.
+- `ACTIVITY_RECOGNITION` for step counting, health foreground service permissions, and boot recovery.
 
 ## Notifications Later
 

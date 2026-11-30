@@ -9,7 +9,9 @@
     <key>NSCameraUsageDescription</key>
     <string>Zenith uses the camera to scan a member's gym attendance QR code.</string>
     <key>UIBackgroundModes</key>
-    <array><string>fetch</string></array>
+    <array><string>fetch</string><string>remote-notification</string></array>
+    <key>FirebaseAppDelegateProxyEnabled</key><false/>
+    <key>FirebaseMessagingAutoInitEnabled</key><false/>
     <key>BGTaskSchedulerPermittedIdentifiers</key>
     <array><string>com.zenithfitness.app.steps.refresh</string></array>
   <key>CAPACITOR_DEBUG</key>

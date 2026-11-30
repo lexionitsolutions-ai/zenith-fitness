@@ -25,6 +25,10 @@ Use the same bundle ID in Apple Developer and App Store Connect.
 
 ## Firebase / Push Notifications
 
+The iPhone target includes pinned FirebaseCore/FirebaseMessaging SDKs. `AppDelegate` maps the Apple APNs token into Firebase Messaging and the `ZenithMessaging` bridge returns an actual FCM token. The web registration code does not save APNs tokens as FCM. Token refreshes update the existing device endpoint, and the existing notification sender includes Apple alert priority and default sound alongside Android settings.
+
+The native target has Push Notifications entitlements and `remote-notification` background mode. Firebase delegate swizzling is disabled because APNs mapping is explicit. Missing Firebase client configuration leaves notification registration unavailable without blocking login or step counting.
+
 For iOS push through Firebase Cloud Messaging:
 
 1. Add an iOS app in Firebase with bundle ID `com.zenithfitness.app`.
@@ -33,6 +37,29 @@ For iOS push through Firebase Cloud Messaging:
 4. In Apple Developer, create an APNs Auth Key.
 5. Upload the APNs key to Firebase Cloud Messaging settings.
 6. In Xcode, enable Push Notifications and Background Modes.
+
+The capability and entitlements are already in the checked-in target; the signing profile must include production Push Notifications for TestFlight. `scripts/prepare-ios-firebase.cjs` validates and attaches an optional `ios/App/App/GoogleService-Info.plist` to the build. The file is ignored by Git. A valid local Firebase maintenance credential can use `node scripts/firebase-ios-config.cjs --download` to download an existing matching iOS app's configuration, or `--create` to register that bundle first. The local environment currently does not contain a usable PEM maintenance key, so use Firebase Console to obtain the iOS plist rather than replacing any production server settings.
+
+## Build Without Owning a Mac
+
+The **iPhone native build** GitHub Actions workflow runs on a hosted Mac with Xcode 26. It is manual-only and defaults to **check**: it compiles native date/history checks, the complete simulator app, and an unsigned device app. The downloadable unsigned artifact is a compiler check and cannot be installed on an iPhone.
+
+For the installable TestFlight build, first add the following in the repository's **Settings → Secrets and variables → Actions**. Keep private signing material out of chat and Git:
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `APPLE_TEAM_ID` | Variable | Apple Developer team ID |
+| `FIREBASE_IOS_CONFIG_BASE64` | Secret | Base64 contents of the iOS `GoogleService-Info.plist` |
+| `IOS_DISTRIBUTION_P12_BASE64` | Secret | Base64 Apple Distribution certificate export including its private key |
+| `IOS_DISTRIBUTION_P12_PASSWORD` | Secret | Password for that certificate export |
+| `IOS_APPSTORE_PROFILE_BASE64` | Secret | Base64 App Store provisioning profile for `com.zenithfitness.app`, with Push Notifications |
+| `APP_STORE_CONNECT_KEY_ID` | Secret | App Store Connect team API key ID |
+| `APP_STORE_CONNECT_ISSUER_ID` | Secret | API key issuer ID |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | Secret | Contents of that API key's `.p8` file |
+
+Register the bundle and an app record in App Store Connect. Separately upload the APNs authentication `.p8` key, key ID and team ID to the Firebase project's Cloud Messaging → Apple app configuration. This APNs key is distinct from the App Store Connect API key used for uploading builds.
+
+Then run **Actions → iPhone native build → Run workflow → distribution: testflight**. The workflow validates the supplied profile against the bundle/team and production push entitlement, signs in a temporary keychain, uploads the IPA to App Store Connect, and removes temporary signing files. It does not upload signing files as artifacts. Select the processed build in TestFlight to install it on a phone. The check build does not require these secrets. No native installers or TestFlight builds have been published just by pushing website code.
 
 ## iPhone Step Counter
 

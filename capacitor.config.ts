@@ -12,6 +12,9 @@ const config: CapacitorConfig = {
   android: {
     backgroundColor: "#07110e",
   },
+  plugins: {
+    PushNotifications: { presentationOptions: ["badge", "sound", "alert"] },
+  },
 };
 
 export default config;

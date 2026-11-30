@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { safeLocalStorage } from "@/lib/browser-storage";
 import { Capacitor } from "@capacitor/core";
 import type { Token } from "@capacitor/push-notifications";
+import type { PluginListenerHandle } from "@capacitor/core";
+import { resolveFcmRegistrationToken, supportsIphoneMessaging, ZenithMessaging } from "@/lib/notifications/native-push";
 
 const registeredTokenKey = "zenith.pushToken";
 const androidChannelId = "zenith_updates";
@@ -59,11 +61,22 @@ export function PushNotificationRegistration() {
     if (!Capacitor.isNativePlatform()) return;
 
     let active = true;
+    const listeners: PluginListenerHandle[] = [];
+
+    async function keep(listener: Promise<PluginListenerHandle>) {
+      const handle = await listener;
+      if (!active) await handle.remove();
+      else listeners.push(handle);
+    }
 
     async function register() {
       // Web users never download the native notification bridge.
       const { PushNotifications } = await import("@capacitor/push-notifications");
       if (!active) return;
+      if (Capacitor.getPlatform() === "ios" && !supportsIphoneMessaging()) {
+        console.info("[push] install the updated iPhone app to enable Firebase notifications");
+        return;
+      }
       const permissions = await PushNotifications.requestPermissions();
       if (!active) return;
       if (permissions.receive !== "granted") {
@@ -73,38 +86,36 @@ export function PushNotificationRegistration() {
 
       await ensureAndroidNotificationChannel();
 
-      const registrationListener = await PushNotifications.addListener("registration", (token: Token) => {
-        void saveToken(token.value).catch(console.error);
-      });
+      await keep(PushNotifications.addListener("registration", (token: Token) => {
+        if (!active) return;
+        void resolveFcmRegistrationToken(token.value).then(fcmToken => {
+          if (active && fcmToken) return saveToken(fcmToken);
+        }).catch(console.error);
+      }));
 
-      const registrationErrorListener = await PushNotifications.addListener("registrationError", (error) => {
+      if (supportsIphoneMessaging()) await keep(ZenithMessaging.addListener("tokenChanged", ({ token }) => {
+        if (active) void saveToken(token).catch(console.error);
+      }));
+
+      await keep(PushNotifications.addListener("registrationError", (error) => {
         console.error("[push] registration failed", error);
-      });
+      }));
 
-      const receivedListener = await PushNotifications.addListener("pushNotificationReceived", (notification) => {
+      await keep(PushNotifications.addListener("pushNotificationReceived", (notification) => {
         console.info("[push] notification received", notification);
-      });
+      }));
 
-      await PushNotifications.register();
-
-      return () => {
-        void registrationListener.remove();
-        void registrationErrorListener.remove();
-        void receivedListener.remove();
-      };
+      if (active) await PushNotifications.register();
     }
 
-    let cleanupListeners: (() => void) | undefined;
-    void register()
-      .then((cleanup) => {
-        if (!active) cleanup?.();
-        else cleanupListeners = cleanup;
-      })
-      .catch(console.error);
+    void register().catch(error => {
+      console.error(error);
+      for (const listener of listeners.splice(0)) void listener.remove();
+    });
 
     return () => {
       active = false;
-      cleanupListeners?.();
+      for (const listener of listeners.splice(0)) void listener.remove();
     };
   }, []);
 

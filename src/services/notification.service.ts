@@ -10,6 +10,8 @@ export const pushDeviceSchema = z.object({
   provider: z.enum(["FCM", "APNS", "EXPO", "WEB_PUSH"]).default("FCM"),
   deviceId: z.string().trim().max(200).optional(),
   appVersion: z.string().trim().max(40).optional(),
+}).refine(device => !(device.platform === "IOS" && device.provider === "FCM" && /^[a-f\d]{64}$/i.test(device.token)), {
+  message: "An iPhone Firebase token is required; an Apple APNs token cannot be saved as FCM.", path: ["token"],
 });
 
 export const unregisterPushDeviceSchema = z.object({
@@ -98,6 +100,10 @@ async function sendFcmMessage(token: string, payload: NotificationPayload) {
           notification: {
             channel_id: "zenith_updates",
           },
+        },
+        apns: {
+          headers: { "apns-push-type": "alert", "apns-priority": "10" },
+          payload: { aps: { sound: "default" } },
         },
         data: stringifyData(payload.data),
       },

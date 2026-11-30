@@ -31,7 +31,7 @@ function verify() {
     .map(entry => objects.PBXBuildFile[entry.value]?.fileRef)
     .map(id => objects.PBXFileReference[id]).filter(Boolean).map(file => unquote(file.path));
   const sources = files('PBXSourcesBuildPhase');
-  for (const file of ['StepDay.swift', 'StepSessionStore.swift', 'StepTrackingCoordinator.swift', 'ZenithStepsPlugin.swift', 'ZenithBridgeViewController.swift']) {
+  for (const file of ['StepDay.swift', 'StepSessionStore.swift', 'StepTrackingCoordinator.swift', 'ZenithStepsPlugin.swift', 'ZenithBridgeViewController.swift', 'ZenithMessagingPlugin.swift']) {
     assert.equal(sources.filter(item => item === file).length, 1, `${file} must compile in the App target exactly once`);
     assert.ok(fs.existsSync(path.join(root, 'ios/App/App', file)));
   }
@@ -41,6 +41,12 @@ function verify() {
   assert.ok(privacy.NSPrivacyCollectedDataTypes.some(type => type.NSPrivacyCollectedDataType === 'NSPrivacyCollectedDataTypeFitness'));
   assert.match(read('ios/App/App/SceneDelegate.swift'), /rootViewController = ZenithBridgeViewController\(\)/);
   assert.match(read('ios/App/App/ZenithBridgeViewController.swift'), /registerPluginInstance\(ZenithStepsPlugin\(\)\)/);
+  assert.match(read('ios/App/App/ZenithBridgeViewController.swift'), /registerPluginInstance\(ZenithMessagingPlugin\(\)\)/);
+  assert.ok(info.UIBackgroundModes.includes('remote-notification'));
+  assert.equal(info.FirebaseAppDelegateProxyEnabled, false);
+  const entitlements = plist.parse(read('ios/App/App/App.entitlements'));
+  assert.equal(entitlements['aps-environment'], '$(APS_ENVIRONMENT)');
+  assert.ok(Object.values(objects.XCRemoteSwiftPackageReference || {}).some(value => typeof value === 'object' && String(value.repositoryURL).includes('firebase-ios-sdk')));
   assert.match(read('ios/App/App/Base.lproj/Main.storyboard'), /customClass="ZenithBridgeViewController"/);
   assert.match(read('ios/App/App/AppDelegate.swift'), /registerBackgroundRefresh\(\)/);
   assert.ok(!read('ios/App/CapApp-SPM/Package.swift').includes('\\'), 'Swift package paths must also work on macOS');
@@ -52,6 +58,7 @@ try {
   if (process.argv.includes('--build')) {
     assert.equal(process.platform, 'darwin', 'Native iOS compilation requires macOS and Xcode 26+.');
     run('npx', ['cap', 'sync', 'ios']);
+    run('node', ['scripts/prepare-ios-firebase.cjs']);
   }
   verify();
   if (process.argv.includes('--build')) {
