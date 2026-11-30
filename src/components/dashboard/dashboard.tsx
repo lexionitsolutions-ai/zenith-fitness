@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, Dumbbell, IndianRupee, TrendingDown, Trophy } from "lucide-react";
+import { AlertTriangle, ArrowRight, Dumbbell, TrendingDown, Trophy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { unregisterPushNotifications } from "@/components/notifications/push-notification-registration";
@@ -10,9 +10,6 @@ import { StepCounterCard } from "@/components/dashboard/step-counter-card";
 import { stopStepTracking } from "@/lib/steps/native";
 
 type Data = Awaited<ReturnType<typeof import("@/services/dashboard.service").getDashboard>>;
-
-const money = (value: number) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
 
 const date = (value: string | null) =>
   value ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${value}T00:00:00Z`)) : "Needs review";
@@ -69,7 +66,11 @@ function FitnessTargetCard({ data }: { data: Data["fitnessTarget"] }) {
 export function Dashboard({ data }: { data: Data }) {
   const router = useRouter();
   const membership = data.membership;
-  const payment = data.payment;
+  const alerts = data.alerts.filter(alert => alert.type !== "PAYMENT_PENDING").map(alert => {
+    if (alert.type === "RENEWAL_DUE_SOON") return { ...alert, title: "Membership ends soon" };
+    if (alert.type === "EXPIRES_TODAY" || alert.type === "MEMBERSHIP_EXPIRED") return { ...alert, message: "Contact the front desk for membership assistance." };
+    return alert;
+  });
 
   // The due-BMI card below is non-blocking. Do not open a native confirm dialog
   // or require browser storage while a member is reopening the dashboard.
@@ -116,7 +117,6 @@ export function Dashboard({ data }: { data: Data }) {
               <strong className="text-2xl">{Math.max(0, membership.daysRemaining)}</strong> days remaining
             </p>
           )}
-          <Link href="/membership" className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 font-bold text-black">{membership ? "Renew Membership" : "Buy Membership"}<ArrowRight size={18}/></Link>
         </article>
 
         <ZeeStreakCard memberName={data.member.name} currentStreak={data.currentStreak} streakExpiresAt={data.streakExpiresAt} streakExpiresSoon={data.streakExpiresSoon} streakBusinessDate={data.streakBusinessDate} />
@@ -130,29 +130,10 @@ export function Dashboard({ data }: { data: Data }) {
         <FitnessTargetCard data={data.fitnessTarget} />
       </section>
 
-      <section className="mt-7 grid gap-4 md:grid-cols-2">
-        {payment && (
-          <article className="rounded-3xl border border-white/10 bg-white/[.04] p-6">
-            <div className="flex items-center gap-3">
-              <span className="rounded-xl bg-white/10 p-2">
-                <IndianRupee />
-              </span>
-              <div>
-                <p className="text-xs text-white/50">PENDING AMOUNT</p>
-                <h2 className="font-bold">{money(payment.pendingAmount)}</h2>
-              </div>
-            </div>
-            <p className="mt-6 text-sm text-white/55">
-              This may differ by member depending on previous paid amounts.
-            </p>
-          </article>
-        )}
-      </section>
-
-      {data.alerts.length > 0 && (
+      {alerts.length > 0 && (
         <section className="mt-7 space-y-3">
           <h2 className="font-bold">For you</h2>
-          {data.alerts.map((alert) => (
+          {alerts.map((alert) => (
             <article key={alert.type} className="flex gap-3 rounded-2xl border border-amber-400/20 bg-amber-400/[.07] p-4">
               <AlertTriangle className="shrink-0 text-amber-300" size={20} />
               <div>

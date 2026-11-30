@@ -25,6 +25,6 @@ export function RegisterForm() {
     <label className="block text-sm">Confirm password<input name="confirmPassword" required type="password" minLength={8} maxLength={128} autoComplete="new-password" className={field}/></label>
     {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
     <button disabled={busy} className="min-h-12 w-full rounded-xl bg-zenith-400 font-bold text-black disabled:opacity-50">{busy ? "Creating account…" : "Create my account"}</button>
-    <p className="text-xs leading-relaxed text-white/50">Explore workouts right away. Your admission ID and attendance QR are issued after your membership payment is approved.</p>
+    <p className="text-xs leading-relaxed text-white/50">Explore workouts right away. Your admission ID and attendance QR are issued after your membership is activated.</p>
   </form>;
 }
