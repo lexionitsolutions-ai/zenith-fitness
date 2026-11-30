@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ArrowLeft, LoaderCircle } from "lucide-react";
 import { unregisterPushNotifications } from "@/components/notifications/push-notification-registration";
+import { stopStepTracking } from "@/lib/steps/native";
 
 export function OnboardingBackButton() {
   const leaving = useRef(false);
@@ -15,6 +16,7 @@ export function OnboardingBackButton() {
     setBusy(true);
     setError("");
     try {
+      await stopStepTracking().catch(() => {});
       await unregisterPushNotifications().catch(() => {});
       const response = await fetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) throw new Error("Unable to return to login. Please try again.");

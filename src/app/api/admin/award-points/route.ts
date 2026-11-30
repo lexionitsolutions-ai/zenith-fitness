@@ -5,6 +5,8 @@ import { AppError, apiError } from "@/lib/errors";
 import { DAILY_VISIT_POINTS, hasActiveMembership, indiaBusinessDate } from "@/lib/utils/point-rules";
 import { normalizeAdmissionId } from "@/lib/utils/normalization";
 import { authoritativeMemberships } from "@/lib/utils/management-memberships";
+import { activityTransaction } from "@/services/activity-rewards.service";
+import { remainingActivityPoints } from "@/lib/utils/step-rules";
 
 const awardInput = z.object({
   memberIds: z.array(z.string().uuid()).min(1).max(200),
@@ -39,20 +41,27 @@ export async function POST(request: Request) {
     const memberIds = [...new Set(value.memberIds)];
     const now = new Date();
     const businessDate = indiaBusinessDate(now);
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await activityTransaction(async (tx) => {
       const members = await tx.member.findMany({ where: { id: { in: memberIds } }, include: { memberships: true } });
       if (members.length !== memberIds.length) throw new AppError("MEMBER_NOT_FOUND", "One or more selected members no longer exist. Refresh and select them again.", 404);
       const ineligible = members.filter(member => !member.qrCodeActive || !hasActiveMembership(authoritativeMemberships(member), now));
       if (ineligible.length) throw new AppError("MEMBERSHIP_INACTIVE", `Remove members without active attendance access: ${ineligible.map(member => member.admissionId).join(", ")}. No points were awarded.`, 409);
       // Share the staff scan's unique daily key: photo attendance, retries,
       // and QR check-ins can only award one daily visit per member in India.
-      return tx.pointTransaction.createMany({
-        data: memberIds.map(memberId => ({
-          memberId, points: DAILY_VISIT_POINTS, description: "Daily attendance verified by admin from photo",
+      const earned = await tx.pointTransaction.groupBy({
+        by: ["memberId"],
+        where: { memberId: { in: memberIds }, businessDate, transactionType: { in: ["DAILY_VISIT", "STEP_ACTIVITY"] }, points: { gt: 0 } },
+        _sum: { points: true },
+      });
+      const totals = new Map(earned.map(row => [row.memberId, row._sum.points ?? 0]));
+      const data = memberIds.sort().map(memberId => ({
+          memberId, points: remainingActivityPoints(totals.get(memberId) ?? 0, DAILY_VISIT_POINTS), description: "Daily attendance verified by admin from photo",
           transactionType: "DAILY_VISIT" as const,
           awardedByUserId: session.userId, businessDate,
           referenceKey: `daily:${memberId}:${businessDate.toISOString().slice(0, 10)}`,
-        })),
+        }));
+      return tx.pointTransaction.createMany({
+        data,
         skipDuplicates: true,
       });
     });

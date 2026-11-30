@@ -4,7 +4,7 @@ import { getMemberPoints } from "./points.service";
 const database = vi.hoisted(() => ({
   member: { findUnique: vi.fn(), findMany: vi.fn() },
   $queryRaw: vi.fn(),
-  pointTransaction: { findMany: vi.fn(async () => []), aggregate: vi.fn(async () => ({ _sum: { points: 80 } })), groupBy: vi.fn() },
+  pointTransaction: { findFirst: vi.fn(async () => null), findMany: vi.fn(async () => []), aggregate: vi.fn(async () => ({ _sum: { points: 80 } })), groupBy: vi.fn() },
   memberTarget: { findMany: vi.fn(async () => []) },
 }));
 vi.mock("@/lib/database/prisma", () => ({ prisma: database }));
@@ -75,7 +75,8 @@ describe("complete rewards rankings", () => {
     expect(result.pointsBalance).toBe(400);
     expect(result.leaderboard[0].name).toBe("Beta");
     const query = database.$queryRaw.mock.calls.at(-1)![0].join("?");
-    expect(query).toMatch(/SUM\(p\.points\) FILTER \(WHERE p\."transactionType" = 'DAILY_VISIT' AND p\.points > 0\s+AND p\."businessDate" >= .*?::date AND p\."businessDate" < .*?::date\), 0\)::bigint AS "monthlyPoints"/);
+    expect(query).toContain("OR (p.\"transactionType\" = 'REVERSAL' AND p.\"referenceKey\" LIKE 'daily-reversal:%')");
+    expect(query).toMatch(/AND p\."businessDate" >= .*?::date AND p\."businessDate" < .*?::date\), 0\)::bigint AS "monthlyPoints"/);
   });
 
 });

@@ -6,6 +6,7 @@ import { getZeeBusinessDate } from "@/lib/utils/zee";
 import { normalizeAdmissionId } from "@/lib/utils/normalization";
 import { appDatabaseObject } from "@/lib/database/app-object";
 import { authoritativeMemberships } from "@/lib/utils/management-memberships";
+import { activityAllowance, activityTransaction } from "./activity-rewards.service";
 
 export { indiaBusinessDate };
 
@@ -61,8 +62,17 @@ export function calculateDailyVisitStreakStatus(
 
 export async function getDailyVisitStreakStatus(memberId: string, now = new Date()) {
   const today = indiaBusinessDate(now);
+  // A zero-point ledger marker resets attendance streaks without removing
+  // historical attendance, monthly achievements, or the member's balance.
+  const reset = await prisma.pointTransaction.findFirst({
+    where: { memberId, transactionType: "ADMIN_ADJUSTMENT", points: 0,
+      referenceKey: { startsWith: "streak-reset:" }, createdAt: { lte: now } },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
   const visits = await prisma.pointTransaction.findMany({
-    where: { memberId, transactionType: "DAILY_VISIT", businessDate: { lte: today } },
+    where: { memberId, transactionType: { in: ["DAILY_VISIT", "STEP_ACTIVITY"] }, businessDate: { lte: today },
+      ...(reset ? { createdAt: { gt: reset.createdAt } } : {}) },
     distinct: ["businessDate"],
     orderBy: [{ businessDate: "desc" }, { createdAt: "desc" }],
     select: { businessDate: true, createdAt: true },
@@ -83,11 +93,14 @@ export async function awardDailyVisit(qrToken: string, staffUserId: string) {
 
   const date = indiaBusinessDate();
   const key = `daily:${member.id}:${date.toISOString().slice(0, 10)}`;
-  try {
-    const transaction = await prisma.pointTransaction.create({
+  return activityTransaction(async tx => {
+    const existing = await tx.pointTransaction.findUnique({ where: { referenceKey: key } });
+    if (existing) return { member: { admissionId: member.admissionId, name: member.fullName }, transaction: null, alreadyAwarded: true };
+    const points = await activityAllowance(tx, member.id, date, DAILY_VISIT_POINTS);
+    const transaction = await tx.pointTransaction.create({
       data: {
         memberId: member.id,
-        points: DAILY_VISIT_POINTS,
+        points,
         transactionType: "DAILY_VISIT",
         referenceKey: key,
         description: "Daily gym visit",
@@ -96,12 +109,7 @@ export async function awardDailyVisit(qrToken: string, staffUserId: string) {
       },
     });
     return { member: { admissionId: member.admissionId, name: member.fullName }, transaction, alreadyAwarded: false };
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return { member: { admissionId: member.admissionId, name: member.fullName }, transaction: null, alreadyAwarded: true };
-    }
-    throw error;
-  }
+  });
 }
 
 export async function findMemberForDailyVisit(input: string) {
@@ -139,11 +147,19 @@ async function memberRankings(now: Date) {
   // Rank distinct visit days against the latest day to count the uninterrupted
   // streak. Match the member streak card's 42-hour grace period and 370-day cap.
   return prisma.$queryRaw<PointsRanking[]>`
-    WITH visit_days AS (
-      SELECT "memberId", "businessDate", MAX("createdAt") AS "latestScan"
+    WITH streak_resets AS (
+      SELECT "memberId", MAX("createdAt") AS "resetAt"
       FROM ${appDatabaseObject("PointTransaction")}
-      WHERE "transactionType" = 'DAILY_VISIT' AND "businessDate" <= ${today}::date
-      GROUP BY "memberId", "businessDate"
+      WHERE "transactionType" = 'ADMIN_ADJUSTMENT' AND points = 0
+        AND "referenceKey" LIKE 'streak-reset:%' AND "createdAt" <= ${now}::timestamp
+      GROUP BY "memberId"
+    ), visit_days AS (
+      SELECT v."memberId", v."businessDate", MAX(v."createdAt") AS "latestScan"
+      FROM ${appDatabaseObject("PointTransaction")} AS v
+      LEFT JOIN streak_resets AS r ON r."memberId" = v."memberId"
+      WHERE v."transactionType" IN ('DAILY_VISIT', 'STEP_ACTIVITY') AND v."businessDate" <= ${today}::date
+        AND (r."resetAt" IS NULL OR v."createdAt" > r."resetAt")
+      GROUP BY v."memberId", v."businessDate"
     ), numbered_visits AS (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY "memberId" ORDER BY "businessDate" DESC) AS day_number,
         MAX("businessDate") OVER (PARTITION BY "memberId") AS latest_day,
@@ -158,7 +174,8 @@ async function memberRankings(now: Date) {
     SELECT p."memberId", m."fullName", m."admissionId",
       COALESCE(s."currentStreak", 0)::bigint AS "currentStreak",
       SUM(p.points)::bigint AS "totalPoints",
-      COALESCE(SUM(p.points) FILTER (WHERE p."transactionType" = 'DAILY_VISIT' AND p.points > 0
+      COALESCE(SUM(p.points) FILTER (WHERE (p."transactionType" IN ('DAILY_VISIT', 'STEP_ACTIVITY')
+        OR (p."transactionType" = 'REVERSAL' AND p."referenceKey" LIKE 'daily-reversal:%'))
         AND p."businessDate" >= ${monthStart}::date AND p."businessDate" < ${nextMonthStart}::date), 0)::bigint AS "monthlyPoints",
       COUNT(*) FILTER (WHERE p."transactionType" = 'DAILY_VISIT'
         AND p."businessDate" >= ${monthStart}::date AND p."businessDate" < ${nextMonthStart}::date) AS "monthlyVisits"

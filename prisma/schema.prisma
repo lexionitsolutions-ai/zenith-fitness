@@ -23,6 +23,7 @@ model ManagementSyncConfig {
 
 enum PointTransactionType {
   DAILY_VISIT
+  STEP_ACTIVITY
   TARGET_COMPLETION
   INITIAL_BMI_TARGET_SETUP
   ADMIN_ADJUSTMENT
@@ -177,6 +178,8 @@ model Member {
   targets              MemberTarget[]
   fitnessTargets       MemberFitnessTarget[]
   bmiAssessments       BmiAssessment[]
+  stepDays             MemberStepDay[]
+  vacations            MemberVacation[]
 
   @@index([mobileNumber])
 }
@@ -438,6 +441,28 @@ model PointTransaction {
 
   @@index([memberId, createdAt])
   @@index([businessDate, transactionType])
+  @@index([memberId, businessDate, transactionType])
+}
+
+model MemberStepDay {
+  memberId     String   @db.Uuid
+  businessDate DateTime @db.Date
+  steps        Int      @default(0)
+  updatedAt    DateTime @updatedAt
+  member       Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, businessDate])
+}
+
+model MemberVacation {
+  id        String    @id @default(uuid()) @db.Uuid
+  memberId  String    @db.Uuid
+  location  String
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+  member    Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, startedAt])
 }
 
 model MemberFitnessTarget {

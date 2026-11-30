@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { unregisterPushNotifications } from "@/components/notifications/push-notification-registration";
+import { stopStepTracking } from "@/lib/steps/native";
 
 export function LogoutButton() {
   const router = useRouter();
@@ -10,6 +11,7 @@ export function LogoutButton() {
   async function logout() {
     setBusy(true); setError("");
     try {
+      await stopStepTracking().catch(() => {});
       await unregisterPushNotifications().catch(() => {});
       const res = await fetch("/api/auth/logout", { method: "POST" });
       if (!res.ok) throw new Error("Unable to log out. Please try again.");

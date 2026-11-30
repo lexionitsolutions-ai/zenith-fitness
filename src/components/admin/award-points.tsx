@@ -58,7 +58,7 @@ export function AwardPoints() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error?.message ?? "Could not award points. Retry this batch.");
       const { awardedCount, alreadyAwardedCount, points } = result.data;
-      setMessage(`Daily attendance recorded for ${awardedCount} members (+${points} points each). ${alreadyAwardedCount} members already received today's daily points and were skipped.`);
+      setMessage(`Daily attendance recorded for ${awardedCount} members (up to ${points} points each, including step rewards already earned). ${alreadyAwardedCount} members already had attendance recorded and were skipped.`);
       setSelected([]);
     } catch (err) { setError(err instanceof Error ? err.message : "Could not award points. Retry this batch."); }
     finally { setBusy(false); submitting.current = false; }
@@ -102,7 +102,7 @@ export function AwardPoints() {
             {selected.map(member => <li key={member.id} className="flex items-center justify-between gap-3 rounded-xl bg-black/20 p-3"><div><p className="font-bold">{member.fullName}</p><p className="text-sm text-white/50">{member.admissionId}</p></div><button type="button" onClick={() => { changed(); setSelected(current => current.filter(item => item.id !== member.id)); }} aria-label={`Remove ${member.fullName} (${member.admissionId})`} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-white/60"><X size={18} /></button></li>)}
           </ul>
           {!selected.length && <p className="mt-3 text-sm text-white/50">Add members from the search results above.</p>}
-          <p className="mt-5 rounded-xl bg-zenith-400/10 p-4 text-sm text-zenith-200">Daily attendance: {DAILY_VISIT_POINTS} points per member. Members who already received today's daily points through a QR check-in or photo attendance are skipped automatically. Attendance also counts toward their streak.</p>
+          <p className="mt-5 rounded-xl bg-zenith-400/10 p-4 text-sm text-zenith-200">Attendance tops up each member's daily activity allowance to {DAILY_VISIT_POINTS} points, including step rewards already earned. Previous QR or photo attendance is skipped automatically. Attendance also counts toward their streak.</p>
           <button disabled={!selected.length} className="mt-4 min-h-12 w-full rounded-xl bg-zenith-400 px-5 font-bold text-black disabled:opacity-40">{busy ? "Recording attendance..." : `Record today's attendance for ${selected.length} members`}</button>
         </fieldset>
       </form>

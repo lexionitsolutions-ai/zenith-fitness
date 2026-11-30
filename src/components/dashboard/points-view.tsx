@@ -45,7 +45,7 @@ export function PointsView({ data }: { data: Data }) {
       <section className="mt-7 grid gap-4">
         <article className="rounded-3xl border border-amber-300/25 bg-amber-300/[.06] p-6">
           <h2 className="flex items-center gap-2 font-bold"><Medal className="text-amber-300" /> Achievers of the Month</h2>
-          <p className="mt-2 text-sm text-white/60">Ranked by daily points earned through attendance or QR scans this calendar month. BMI points, target rewards, and admin awards do not count.</p>
+          <p className="mt-2 text-sm text-white/60">Ranked by daily attendance and eligible step points this calendar month, up to five per day. BMI points, target rewards, and admin bonuses do not count.</p>
           <p className="mt-2 text-xs text-white/45">{data.monthlyAchievers.length} members - Scroll to see all</p>
           <ol aria-label="Monthly achievers" tabIndex={0} className="mt-4 max-h-[min(60dvh,560px)] space-y-2 overflow-y-auto overscroll-y-contain rounded-xl pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-zenith-400">
             {data.monthlyAchievers.length ? data.monthlyAchievers.map((member) => (
@@ -58,7 +58,7 @@ export function PointsView({ data }: { data: Data }) {
         </article>
         <article className="rounded-3xl border border-white/10 bg-white/5 p-6">
           <h2 className="flex items-center gap-2 font-bold"><Trophy className="text-amber-300" /> Leaderboard</h2>
-          <p className="mt-2 text-sm text-white/60">Members are ranked by their current streak of consecutive gym visit days. A longer active streak earns a higher rank.</p>
+          <p className="mt-2 text-sm text-white/60">Members are ranked by consecutive active days. Gym attendance or 8,000 steps on a Sunday or vacation day keeps the streak going.</p>
           <p className="mt-2 text-xs text-white/45">Ranked by current visit streak - {data.leaderboard.length} members</p>
           <ol aria-label="Leaderboard members" tabIndex={0} className="mt-4 max-h-[min(60dvh,560px)] space-y-2 overflow-y-auto overscroll-y-contain rounded-xl pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-zenith-400">
             {data.leaderboard.map((member) => (

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/database/prisma";
 
 const database = vi.hoisted(() => ({
   member: { findMany: vi.fn() },
-  pointTransaction: { createMany: vi.fn() },
+  pointTransaction: { createMany: vi.fn(), groupBy: vi.fn() },
   $transaction: vi.fn(),
 }));
 vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
@@ -27,6 +27,7 @@ beforeEach(() => {
   vi.mocked(getSession).mockResolvedValue({ userId: "admin", memberId: null, role: "ADMIN" });
   database.member.findMany.mockResolvedValue([activeMember(memberA, "ZF-1"), activeMember(memberB, "ZF-2")]);
   database.pointTransaction.createMany.mockResolvedValue({ count: 2 });
+  database.pointTransaction.groupBy.mockResolvedValue([]);
   database.$transaction.mockImplementation(async callback => callback(database));
 });
 
@@ -58,6 +59,12 @@ describe("admin bulk daily attendance", () => {
     database.member.findMany.mockResolvedValue([activeMember(memberA, "ZF-1")]);
     await POST(request({ ...payload, memberIds: [memberA, memberA] }));
     expect(database.pointTransaction.createMany.mock.calls[0][0].data).toHaveLength(1);
+  });
+
+  it("tops up a member's step points without exceeding five", async () => {
+    database.pointTransaction.groupBy.mockResolvedValueOnce([{ memberId: memberA, _sum: { points: 1 } }, { memberId: memberB, _sum: { points: 5 } }]);
+    expect((await POST(request())).status).toBe(200);
+    expect(database.pointTransaction.createMany.mock.calls[0][0].data.map((row: { points: number }) => row.points)).toEqual([4, 0]);
   });
 
   it("skips attendance already marked by QR and duplicate photo submissions", async () => {

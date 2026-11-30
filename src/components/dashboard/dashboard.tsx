@@ -6,6 +6,8 @@ import Link from "next/link";
 import { unregisterPushNotifications } from "@/components/notifications/push-notification-registration";
 import { ProfileEditor } from "@/components/dashboard/profile-editor";
 import { ZeeStreakCard } from "@/components/dashboard/zee-streak-card";
+import { StepCounterCard } from "@/components/dashboard/step-counter-card";
+import { stopStepTracking } from "@/lib/steps/native";
 
 type Data = Awaited<ReturnType<typeof import("@/services/dashboard.service").getDashboard>>;
 
@@ -73,6 +75,7 @@ export function Dashboard({ data }: { data: Data }) {
   // or require browser storage while a member is reopening the dashboard.
 
   async function logout() {
+    await stopStepTracking().catch(console.error);
     await unregisterPushNotifications().catch(console.error);
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/login");
@@ -117,6 +120,10 @@ export function Dashboard({ data }: { data: Data }) {
         </article>
 
         <ZeeStreakCard memberName={data.member.name} currentStreak={data.currentStreak} streakExpiresAt={data.streakExpiresAt} streakExpiresSoon={data.streakExpiresSoon} streakBusinessDate={data.streakBusinessDate} />
+      </section>
+
+      <section className="mt-7">
+        <StepCounterCard memberName={data.member.name} />
       </section>
 
       <section className="mt-7">

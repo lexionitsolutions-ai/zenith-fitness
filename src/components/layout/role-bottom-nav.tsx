@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { stopStepTracking } from "@/lib/steps/native";
 import {
   LogOut,
   MessageSquare,
@@ -45,6 +46,7 @@ export function RoleBottomNav({ role }: { role: "ADMIN" | "STAFF" }) {
         ];
 
   async function logout() {
+    await stopStepTracking().catch(() => {});
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/login");
     router.refresh();

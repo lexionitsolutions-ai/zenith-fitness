@@ -44,7 +44,7 @@ export function StaffConsole() {
     if (!qr) return;
     const response = await fetch("/api/staff/scan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ qrToken: qr }) });
     const payload = await response.json();
-    setMessage(response.ok ? (payload.data.alreadyAwarded ? "Daily points already awarded" : `5 points awarded to ${payload.data.member.name}`) : payload.error?.message);
+    setMessage(response.ok ? (payload.data.alreadyAwarded ? "Attendance already recorded today" : `${payload.data.transaction?.points ?? 0} points awarded to ${payload.data.member.name}. Attendance recorded.`) : payload.error?.message);
     if (response.ok) {
       setToken("");
       setScanToken("");
@@ -104,7 +104,7 @@ export function StaffConsole() {
           <b className="mt-1 block text-lg">{scannedMember.name}</b>
           <span className="text-sm text-zenith-400">{scannedMember.admissionId}</span>
         </div>}
-        <button onClick={awardVisit} disabled={!scanToken} className="mt-3 min-h-12 w-full rounded-xl bg-zenith-500 font-bold disabled:cursor-not-allowed disabled:opacity-45">Reward 5 points</button>
+        <button onClick={awardVisit} disabled={!scanToken} className="mt-3 min-h-12 w-full rounded-xl bg-zenith-500 font-bold disabled:cursor-not-allowed disabled:opacity-45">Record visit · Up to 5 daily points</button>
       </section>
       <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
         <h2 className="flex gap-2 font-bold"><Search />Find member</h2>
