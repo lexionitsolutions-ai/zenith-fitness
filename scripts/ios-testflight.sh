@@ -54,7 +54,8 @@ cp "$signing_dir/app.mobileprovision" "$profile_destination"
 identity=$(security find-identity -v -p codesigning "$signing_keychain" | awk -F '"' '/Apple Distribution|iPhone Distribution/ {print $2; exit}')
 if [ -z "$identity" ]; then echo 'No usable Apple Distribution identity in the uploaded certificate.'; exit 1; fi
 mkdir -p output/ios-testflight
-xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath output/ios-testflight/Zenith.xcarchive archive CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_IDENTITY="$identity" PROVISIONING_PROFILE_SPECIFIER="$profile_name" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER:-1}" OTHER_CODE_SIGN_FLAGS="--keychain $signing_keychain"
+build_number=$(( ${GITHUB_RUN_NUMBER:-1} + 100 ))
+xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath output/ios-testflight/Zenith.xcarchive archive CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_IDENTITY="$identity" PROVISIONING_PROFILE_SPECIFIER="$profile_name" CURRENT_PROJECT_VERSION="$build_number" OTHER_CODE_SIGN_FLAGS="--keychain $signing_keychain"
 xcodebuild -exportArchive -archivePath output/ios-testflight/Zenith.xcarchive -exportPath output/ios-testflight/export -exportOptionsPlist "$signing_dir/ExportOptions.plist"
 ipa=$(find output/ios-testflight/export -maxdepth 1 -name '*.ipa' -print -quit)
 if [ -z "$ipa" ]; then echo 'Xcode did not produce an IPA.'; exit 1; fi
