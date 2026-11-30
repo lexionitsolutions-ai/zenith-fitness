@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>NSMotionUsageDescription</key>
     <string>Zenith uses your iPhone's steps to show daily activity, protect eligible streaks and award daily points. Step totals are synced to your Zenith account.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>
