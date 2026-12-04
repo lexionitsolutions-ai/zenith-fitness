@@ -64,9 +64,9 @@ struct ZenithWidgetView: View {
                     Text("\(number(false)) day streak | \(number(true)) steps").font(.system(size: 13, weight: .bold)).minimumScaleFactor(0.5)
                 }.widgetAccentable()
             } else {
-                VStack(alignment: .leading, spacing: family == .systemSmall ? 6 : 12) {
+                VStack(alignment: .leading, spacing: family == .systemSmall ? 4 : 12) {
                     HStack(spacing: 9) {
-                        Image("ZenithLogo").resizable().scaledToFit().frame(width: 35, height: 33)
+                        Image("ZenithLogo").resizable().scaledToFit().frame(width: family == .systemSmall ? 27 : 35, height: family == .systemSmall ? 25 : 33)
                         VStack(alignment: .leading, spacing: 0) {
                             Text("ZENITH").font(.system(size: 12, weight: .black)).foregroundStyle(gold)
                             Text("FITNESS").font(.system(size: 8, weight: .medium)).foregroundStyle(.white.opacity(0.7))
@@ -103,7 +103,7 @@ struct ZenithWidgetView: View {
     }
     private func metric(_ steps: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(number(steps)).font(.system(size: family == .systemSmall ? 35 : 44, weight: .black, design: .rounded))
+            Text(number(steps)).font(.system(size: family == .systemSmall ? 32 : 44, weight: .black, design: .rounded))
                 .foregroundStyle(gold).minimumScaleFactor(0.4).lineLimit(1)
             Text(steps ? "STEPS TODAY" : "DAY GYM STREAK").font(.system(size: 9, weight: .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
         }
@@ -112,7 +112,7 @@ struct ZenithWidgetView: View {
         Button(intent: SetZenithMetric(metric)) {
             Text(metric == .streak ? "Streak" : "Steps").font(.system(size: 10, weight: .bold))
                 .foregroundStyle(selected ? green : Color.white.opacity(0.7))
-                .frame(maxWidth: .infinity).padding(.vertical, 5)
+                .frame(maxWidth: .infinity).padding(.vertical, family == .systemSmall ? 3 : 5)
                 .background(selected ? gold : Color.clear, in: Capsule())
         }.buttonStyle(.plain)
     }

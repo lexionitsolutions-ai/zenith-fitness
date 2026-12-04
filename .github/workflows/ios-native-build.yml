@@ -39,6 +39,16 @@ jobs:
           node -e "const fs=require('fs');const value=process.env.FIREBASE_IOS_CONFIG_BASE64;if(value)fs.writeFileSync('ios/App/App/GoogleService-Info.plist',Buffer.from(value,'base64'));else console.log('No iOS Firebase config secret. This check build will compile without enabling push registration.');"
       - name: Verify native date logic and compile iPhone Simulator app
         run: node scripts/verify-ios-steps.cjs --build
+      - name: Render native widget layouts on iPhone Simulator
+        run: bash scripts/render-ios-widgets.sh
+      - name: Save widget rendering evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Zenith-widget-native-QA
+          path: output/ios-widget-qa/iphone-widget-native-preview.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Compile unsigned iPhone device app
         if: inputs.distribution == 'check'
         run: |
