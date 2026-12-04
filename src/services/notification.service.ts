@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { Role } from "@prisma/client";
 import { prisma } from "@/lib/database/prisma";
 import { AppError } from "@/lib/errors";
+import { membershipExpiryReminder } from "@/lib/notifications/membership-expiry";
 
 export const pushDeviceSchema = z.object({
   token: z.string().trim().min(20).max(4096),
@@ -59,6 +60,7 @@ async function getFcmAccessToken() {
 
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
@@ -70,6 +72,11 @@ async function getFcmAccessToken() {
 
   fcmAccessToken = { token: json.access_token, expiresAt: now + Number(json.expires_in ?? 3600) };
   return fcmAccessToken.token;
+}
+
+export async function verifyPushConfiguration() {
+  if (!process.env.FIREBASE_PROJECT_ID) throw new AppError("FCM_NOT_CONFIGURED", "FIREBASE_PROJECT_ID is not configured.", 500);
+  await getFcmAccessToken();
 }
 
 function stringifyData(data: unknown) {
@@ -84,6 +91,7 @@ async function sendFcmMessage(token: string, payload: NotificationPayload) {
   const accessToken = await getFcmAccessToken();
   const response = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: {
       authorization: `Bearer ${accessToken}`,
       "content-type": "application/json",
@@ -178,39 +186,56 @@ export async function queueAnnouncementNotification(announcement: { id: string; 
   );
 }
 
-export async function sendPendingNotifications(limit = 100) {
-  const pending = await prisma.notificationDelivery.findMany({
-    where: { status: "PENDING", provider: "FCM", pushDeviceId: { not: null } },
+export async function sendPendingNotifications(limit = 100, deliveryIds?: string[]) {
+  return prisma.$transaction(async tx => {
+    // Serialize all senders, including manual sends, so concurrent invocations
+    // cannot deliver the same pending row twice. The lock releases on failure.
+    const [lock] = await tx.$queryRaw<{ locked: boolean }[]>`SELECT pg_try_advisory_xact_lock(20714, 5183) AS locked`;
+    if (!lock.locked) return { scanned: 0, sent: 0, failed: 0, skipped: 0 };
+    const pending = await tx.notificationDelivery.findMany({
+    where: { status: "PENDING", provider: "FCM", pushDeviceId: { not: null }, ...(deliveryIds ? { id: { in: deliveryIds } } : {}) },
     orderBy: { createdAt: "asc" },
-    take: limit,
-    select: { id: true, pushDeviceId: true, title: true, body: true, data: true },
+    take: Math.min(Math.max(limit, 1), 100),
+    select: { id: true, userId: true, pushDeviceId: true, title: true, body: true, data: true },
   });
+  if (!pending.length) return { scanned: 0, sent: 0, failed: 0, skipped: 0 };
+  await verifyPushConfiguration();
 
-  const devices = await prisma.pushDevice.findMany({
+  const devices = await tx.pushDevice.findMany({
     where: { id: { in: pending.map((item) => item.pushDeviceId).filter(Boolean) as string[] }, isActive: true },
-    select: { id: true, token: true },
+    select: { id: true, token: true, userId: true, user: { select: { isActive: true, member: { select: { managementMemberId: true, memberships: { select: { startDate: true, endDate: true, category: true, managementMembershipId: true } } } } } } },
   });
-  const tokensByDeviceId = new Map(devices.map((device) => [device.id, device.token]));
+  const devicesById = new Map(devices.map(device => [device.id, device]));
 
   let sent = 0;
   let failed = 0;
   let skipped = 0;
 
-  for (const item of pending) {
-    const token = item.pushDeviceId ? tokensByDeviceId.get(item.pushDeviceId) : undefined;
-    if (!token) {
+  for (let offset = 0; offset < pending.length; offset += 10) {
+    await Promise.all(pending.slice(offset, offset + 10).map(async item => {
+    const device = item.pushDeviceId ? devicesById.get(item.pushDeviceId) : undefined;
+    if (!device || !device.user.isActive || device.userId !== item.userId) {
       skipped += 1;
-      await prisma.notificationDelivery.update({ where: { id: item.id }, data: { status: "SKIPPED", errorCode: "DEVICE_INACTIVE" } });
-      continue;
+      await tx.notificationDelivery.update({ where: { id: item.id }, data: { status: "SKIPPED", errorCode: "DEVICE_INACTIVE" } });
+      return;
+    }
+    const data = item.data as NotificationPayload["data"];
+    if (data?.type === "MEMBERSHIP_EXPIRY") {
+      const due = device.user.member ? membershipExpiryReminder(device.user.member) : null;
+      if (!due || due.endDate !== data.endDate || due.days !== data.daysBeforeExpiry) {
+        skipped += 1;
+        await tx.notificationDelivery.update({ where: { id: item.id }, data: { status: "SKIPPED", errorCode: "REMINDER_NO_LONGER_DUE" } });
+        return;
+      }
     }
 
     try {
-      const providerMessageId = await sendFcmMessage(token, { title: item.title, body: item.body, data: item.data as NotificationPayload["data"] });
+      const providerMessageId = await sendFcmMessage(device.token, { title: item.title, body: item.body, data });
       sent += 1;
-      await prisma.notificationDelivery.update({ where: { id: item.id }, data: { status: "SENT", providerMessageId, sentAt: new Date() } });
+      await tx.notificationDelivery.update({ where: { id: item.id }, data: { status: "SENT", providerMessageId, sentAt: new Date() } });
     } catch (error) {
       failed += 1;
-      await prisma.notificationDelivery.update({
+      await tx.notificationDelivery.update({
         where: { id: item.id },
         data: {
           status: "FAILED",
@@ -219,7 +244,9 @@ export async function sendPendingNotifications(limit = 100) {
         },
       });
     }
+    }));
   }
 
   return { scanned: pending.length, sent, failed, skipped };
+  }, { timeout: 180_000, maxWait: 5_000 });
 }
