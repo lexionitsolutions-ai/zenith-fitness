@@ -12,10 +12,13 @@ signing_dir=$(mktemp -d "${RUNNER_TEMP:-/tmp}/zenith-signing.XXXXXX")
 signing_keychain="$signing_dir/build.keychain-db"
 signing_password=$(openssl rand -hex 24)
 profile_destination=''
+widget_uuid=''
 cleanup() {
   security delete-keychain "$signing_keychain" >/dev/null 2>&1 || true
+  if [ -n "$widget_uuid" ]; then rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$widget_uuid.mobileprovision"; fi
   if [ -n "$profile_destination" ]; then rm -f "$profile_destination"; fi
   rm -f "$signing_dir/distribution.p12" "$signing_dir/app.mobileprovision" "$signing_dir/profile.plist" "$signing_dir/ExportOptions.plist" "$signing_dir/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+  rm -f "$signing_dir/widget.mobileprovision" "$signing_dir/widget-profile.plist"
   rmdir "$signing_dir" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -34,6 +37,8 @@ security import "$signing_dir/distribution.p12" -k "$signing_keychain" -P "$IOS_
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$signing_password" "$signing_keychain" >/dev/null
 security list-keychains -d user -s "$signing_keychain"
 security cms -D -i "$signing_dir/app.mobileprovision" > "$signing_dir/profile.plist"
+node scripts/apple-widget-profile.cjs
+security cms -D -i "$signing_dir/widget.mobileprovision" > "$signing_dir/widget-profile.plist"
 python3 - <<'PY'
 import os, pathlib, plistlib, uuid
 folder=pathlib.Path(os.environ['SIGNING_DIR'])
@@ -43,7 +48,10 @@ assert os.environ['APPLE_TEAM_ID'] in profile['TeamIdentifier'], 'Provisioning p
 assert profile['Entitlements']['application-identifier'].endswith('.com.zenithfitness.app'), 'Provisioning profile belongs to a different app'
 assert profile['Entitlements'].get('aps-environment')=='production', 'App Store profile must include production Push Notifications'
 assert 'ProvisionedDevices' not in profile and not profile.get('ProvisionsAllDevices'), 'An App Store distribution profile is required'
+widget=plistlib.loads(folder.joinpath('widget-profile.plist').read_bytes())
+assert widget['Entitlements']['application-identifier'].endswith('.com.zenithfitness.app.widget')
 options={'method':'app-store-connect','teamID':os.environ['APPLE_TEAM_ID'],'signingStyle':'manual','provisioningProfiles':{'com.zenithfitness.app':profile['Name']}}
+options['provisioningProfiles']['com.zenithfitness.app.widget']=widget['Name']
 folder.joinpath('ExportOptions.plist').write_bytes(plistlib.dumps(options))
 PY
 profile_uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$signing_dir/profile.plist")
@@ -51,11 +59,14 @@ profile_name=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$signing_dir/profile.pl
 profile_destination="$HOME/Library/MobileDevice/Provisioning Profiles/$profile_uuid.mobileprovision"
 mkdir -p "$(dirname "$profile_destination")"
 cp "$signing_dir/app.mobileprovision" "$profile_destination"
+widget_uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$signing_dir/widget-profile.plist")
+widget_name=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$signing_dir/widget-profile.plist")
+cp "$signing_dir/widget.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$widget_uuid.mobileprovision"
 identity=$(security find-identity -v -p codesigning "$signing_keychain" | awk -F '"' '/Apple Distribution|iPhone Distribution/ {print $2; exit}')
 if [ -z "$identity" ]; then echo 'No usable Apple Distribution identity in the uploaded certificate.'; exit 1; fi
 mkdir -p output/ios-testflight
 build_number=$(( ${GITHUB_RUN_NUMBER:-1} + 100 ))
-APPLE_SIGNING_IDENTITY="$identity" APPLE_PROFILE_NAME="$profile_name" node scripts/prepare-ios-signing.cjs
+APPLE_SIGNING_IDENTITY="$identity" APPLE_PROFILE_NAME="$profile_name" APPLE_WIDGET_PROFILE_NAME="$widget_name" node scripts/prepare-ios-signing.cjs
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath output/ios-testflight/Zenith.xcarchive archive CURRENT_PROJECT_VERSION="$build_number" OTHER_CODE_SIGN_FLAGS="--keychain $signing_keychain"
 xcodebuild -exportArchive -archivePath output/ios-testflight/Zenith.xcarchive -exportPath output/ios-testflight/export -exportOptionsPlist "$signing_dir/ExportOptions.plist"
 ipa=$(find output/ios-testflight/export -maxdepth 1 -name '*.ipa' -print -quit)

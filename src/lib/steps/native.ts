@@ -1,3 +1,4 @@
+import { clearNativeWidget } from "@/components/dashboard/widget-sync";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 export type NativeStepState = {
@@ -34,11 +35,12 @@ export function stepPlatformCopy(platform: NativeStepPlatform | null) {
     savedImage: "Saved to Photos. Add it to your Instagram Story.",
   } : {
     permissionHelp: "Allow Physical activity in Android settings to count steps.",
-    trackingStatus: "Counting in the background. Keep your phone with you.",
+    trackingStatus: "Step tracking is active while Zenith is open. Reopen the app to refresh available readings.",
     savedImage: "Saved to Pictures / Zenith. Add it to your Instagram Story.",
   };
 }
 
 export async function stopStepTracking() {
+  await clearNativeWidget();
   if (supportsNativeSteps()) await ZenithSteps.stop();
 }

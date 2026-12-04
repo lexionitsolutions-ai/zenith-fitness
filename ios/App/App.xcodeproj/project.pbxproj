@@ -25,6 +25,13 @@
 		54E6A1565B1A4C8FA48C5146 /* ZenithMessagingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F381F4C1CB4B0EA6B07024 /* ZenithMessagingPlugin.swift */; };
 		6468BA98C534439A897387BC /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1A57B8EF163547C2B4A7722F /* FirebaseCore */; };
 		A95BCD299CE94D5399A6F66E /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 0842838AFA3643ECB98081A0 /* FirebaseMessaging */; };
+		7075BBEE27324A359A8EA27C /* ZenithWidget.appex in Copy Files */ = {isa = PBXBuildFile; fileRef = 26A058AE821441BAA33A3650 /* ZenithWidget.appex */; };
+		41E7D9BC34AD4771AE030BAF /* ZenithWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78512A98B5684DBFBAA0EDEE /* ZenithWidgetPlugin.swift */; };
+		AD3B771A550A49319F8D5F4B /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AD60022D35E485B81F60ED8 /* WidgetStore.swift */; };
+		E405766875FE4328AB6826B4 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AD60022D35E485B81F60ED8 /* WidgetStore.swift */; };
+		C911241710DD4D12AC6F65EF /* ZenithWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADAB49BFF9754AD4B771C6B5 /* ZenithWidget.swift */; };
+		91F3EC2C090D43E9B890B502 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 349BA0605C7140F7980FAF2E /* Assets.xcassets */; };
+		A51A885FEA2A472D978CDBE5 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A911F5DA6DBF486F9D7FA476 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -47,6 +54,12 @@
 		05A71F5B11AD4EA7A958C920 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; name = "PrivacyInfo.xcprivacy"; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; lastKnownFileType = text.xml; includeInIndex = 0; };
 		A5F381F4C1CB4B0EA6B07024 /* ZenithMessagingPlugin.swift */ = {isa = PBXFileReference; name = "ZenithMessagingPlugin.swift"; path = "ZenithMessagingPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		92CBD793D60C4531817BDD25 /* App.entitlements */ = {isa = PBXFileReference; name = "App.entitlements"; path = "App.entitlements"; sourceTree = "<group>"; lastKnownFileType = text.plist.entitlements; includeInIndex = 0; };
+		26A058AE821441BAA33A3650 /* ZenithWidget.appex */ = {isa = PBXFileReference; name = "ZenithWidget.appex"; path = "ZenithWidget.appex"; sourceTree = BUILT_PRODUCTS_DIR; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; };
+		78512A98B5684DBFBAA0EDEE /* ZenithWidgetPlugin.swift */ = {isa = PBXFileReference; name = "ZenithWidgetPlugin.swift"; path = "ZenithWidgetPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		2AD60022D35E485B81F60ED8 /* WidgetStore.swift */ = {isa = PBXFileReference; name = "WidgetStore.swift"; path = "WidgetStore.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		ADAB49BFF9754AD4B771C6B5 /* ZenithWidget.swift */ = {isa = PBXFileReference; name = "ZenithWidget.swift"; path = "ZenithWidget.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		349BA0605C7140F7980FAF2E /* Assets.xcassets */ = {isa = PBXFileReference; path = "Assets.xcassets"; sourceTree = "<group>"; lastKnownFileType = folder.assetcatalog; };
+		A911F5DA6DBF486F9D7FA476 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; lastKnownFileType = text.xml; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -60,6 +73,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		22E6AADF3A894DF09332B9D7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -69,6 +89,8 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				9AEC109E75CE420AA4A3DB6F /* ZenithWidget */,
+				94F47874977A41D3B3C2B001 /* Shared */,
 			);
 			sourceTree = "<group>";
 		};
@@ -76,6 +98,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				26A058AE821441BAA33A3650 /* ZenithWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -100,8 +123,29 @@
 				05A71F5B11AD4EA7A958C920 /* PrivacyInfo.xcprivacy */,
 				A5F381F4C1CB4B0EA6B07024 /* ZenithMessagingPlugin.swift */,
 				92CBD793D60C4531817BDD25 /* App.entitlements */,
+				78512A98B5684DBFBAA0EDEE /* ZenithWidgetPlugin.swift */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		9AEC109E75CE420AA4A3DB6F /* ZenithWidget */ = {
+			isa = PBXGroup;
+			children = (
+				ADAB49BFF9754AD4B771C6B5 /* ZenithWidget.swift */,
+				349BA0605C7140F7980FAF2E /* Assets.xcassets */,
+				A911F5DA6DBF486F9D7FA476 /* PrivacyInfo.xcprivacy */,
+			);
+			name = ZenithWidget;
+			path = ZenithWidget;
+			sourceTree = "<group>";
+		};
+		94F47874977A41D3B3C2B001 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				2AD60022D35E485B81F60ED8 /* WidgetStore.swift */,
+			);
+			name = Shared;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -114,6 +158,7 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				53E4B92F75824006A0DC8946 /* Copy Files */,
 			);
 			buildRules = (
 			);
@@ -128,6 +173,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		650BEFDED612447CA90696A0 /* "ZenithWidget" */ = {
+			isa = PBXNativeTarget;
+			name = "ZenithWidget";
+			productName = "ZenithWidget";
+			productReference = 26A058AE821441BAA33A3650;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = EC2FB9ED2FBB4EBEA32895B7;
+			buildPhases = (
+				76D7BC5E2A124D9B8E33B524 /* Sources */,
+				66CBD7AF67654BEC967F939C /* Resources */,
+				22E6AADF3A894DF09332B9D7 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
 		};
 /* End PBXNativeTarget section */
 
@@ -171,6 +233,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				650BEFDED612447CA90696A0 /* "ZenithWidget" */,
 			);
 		};
 /* End PBXProject section */
@@ -190,6 +253,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		66CBD7AF67654BEC967F939C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				91F3EC2C090D43E9B890B502 /* Assets.xcassets in Resources */,
+				A51A885FEA2A472D978CDBE5 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -205,6 +277,17 @@
 				7DD82CAAF565412F95260FAF /* ZenithStepsPlugin.swift in Sources */,
 				A894627ADA7840839375563E /* ZenithBridgeViewController.swift in Sources */,
 				54E6A1565B1A4C8FA48C5146 /* ZenithMessagingPlugin.swift in Sources */,
+				41E7D9BC34AD4771AE030BAF /* ZenithWidgetPlugin.swift in Sources */,
+				AD3B771A550A49319F8D5F4B /* WidgetStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		76D7BC5E2A124D9B8E33B524 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E405766875FE4328AB6826B4 /* WidgetStore.swift in Sources */,
+				C911241710DD4D12AC6F65EF /* ZenithWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -345,14 +428,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 107;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zenithfitness.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -369,14 +452,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 107;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zenithfitness.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -386,6 +469,56 @@
 				APS_ENVIRONMENT = production;
 			};
 			name = Release;
+		};
+		8D0EADB43F004C59A47DFF9C /* Debug */ = {
+			name = Debug;
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				INFOPLIST_FILE = ZenithWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_NAME = "ZenithWidget";
+				SKIP_INSTALL = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.zenithfitness.app.widget";
+				MARKETING_VERSION = 1.5;
+				CURRENT_PROJECT_VERSION = 107;
+				CODE_SIGN_ENTITLEMENTS = ZenithWidget/ZenithWidget.entitlements;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = VDAKF8564T;
+				SDKROOT = iphoneos;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+			};
+		};
+		C0F8CFAE5A454A1D874B9402 /* Release */ = {
+			name = Release;
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = ZenithWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_NAME = "ZenithWidget";
+				SKIP_INSTALL = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.zenithfitness.app.widget";
+				MARKETING_VERSION = 1.5;
+				CURRENT_PROJECT_VERSION = 107;
+				CODE_SIGN_ENTITLEMENTS = ZenithWidget/ZenithWidget.entitlements;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = VDAKF8564T;
+				SDKROOT = iphoneos;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+			};
 		};
 /* End XCBuildConfiguration section */
 
@@ -404,6 +537,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EC2FB9ED2FBB4EBEA32895B7 /* Build configuration list for PBXNativeTarget "ZenithWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8D0EADB43F004C59A47DFF9C /* Debug */,
+				C0F8CFAE5A454A1D874B9402 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -445,6 +587,20 @@
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		53E4B92F75824006A0DC8946 /* Copy Files */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7075BBEE27324A359A8EA27C /* ZenithWidget.appex in Copy Files */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Copy Files";
+			dstPath = "";
+			dstSubfolderSpec = 13;
+		};
+/* End PBXCopyFilesBuildPhase section */
 	};
 	rootObject = 504EC2FC1FED79650016851F /* Project object */;
 }

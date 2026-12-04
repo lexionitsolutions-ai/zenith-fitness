@@ -25,7 +25,7 @@ Before release, update `CAPACITOR_SERVER_URL` or `capacitor.config.ts` if your p
 
 ## Command Line Build
 
-The step-counter test installer is version `1.0.14` (code `14`). Install a newly built APK to load `ZenithStepsPlugin`; website deployments do not add the plugin to an older installed wrapper. After installing, enable daily step counting and grant Physical activity permission. The first sensor sample is a baseline; walk with the phone to obtain subsequent samples. Rewards sync automatically when the session and internet connection are available.
+The step-counter installer is version `1.0.15` (code `15`). Background tracking retains a quiet, static "Step tracking active" foreground-service notification; the live step total is shown inside the app only. Install a newly built APK to load native changes; website deployments do not update an older installed wrapper. After installing, enable daily step counting and grant Physical activity permission. The first sensor sample is a baseline; walk with the phone to obtain subsequent samples. Rewards sync automatically when the session and internet connection are available.
 
 After Gradle dependencies are available locally:
 
