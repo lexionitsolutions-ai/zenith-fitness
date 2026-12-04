@@ -7,6 +7,7 @@ from pathlib import Path
 import plistlib
 p=Path('output/ios-widget-qa')
 source=Path('ios/App/ZenithWidget/ZenithWidget.swift').read_text().split('@main\nstruct ZenithFitnessWidget')[0]
+source=source.replace('@Environment(\\.widgetFamily) private var family', 'let family: WidgetFamily')
 (p/'WidgetViews.swift').write_text(source)
 (p/'Preview.app/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier':'com.zenithfitness.widgetpreview','CFBundleExecutable':'Preview','CFBundlePackageType':'APPL','CFBundleName':'Widget Preview','CFBundleVersion':'1','CFBundleShortVersionString':'1','UILaunchScreen':{},'LSRequiresIPhoneOS':True}))
 PY
@@ -24,7 +25,7 @@ import WidgetKit
   w.rootViewController=UIHostingController(rootView:view);window=w;w.makeKeyAndVisible();return true
  }
  func card(_ data:ZenithWidgetSnapshot,_ family:WidgetFamily,_ width:CGFloat,_ height:CGFloat,_ steps:Bool)->some View {
-  ZenithWidgetView(entry:ZenithEntry(date:Date(),snapshot:data,steps:steps)).environment(\.widgetFamily,family).padding(16).frame(width:width,height:height).background(Color(red:0.028,green:0.106,blue:0.079),in:RoundedRectangle(cornerRadius:24))
+  ZenithWidgetView(entry:ZenithEntry(date:Date(),snapshot:data,steps:steps),family:family).padding(16).frame(width:width,height:height).background(Color(red:0.028,green:0.106,blue:0.079),in:RoundedRectangle(cornerRadius:24))
  }
 }
 SWIFT

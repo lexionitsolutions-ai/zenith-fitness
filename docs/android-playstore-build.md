@@ -25,7 +25,9 @@ Before release, update `CAPACITOR_SERVER_URL` or `capacitor.config.ts` if your p
 
 ## Command Line Build
 
-The step-counter installer is version `1.0.15` (code `15`). Background tracking retains a quiet, static "Step tracking active" foreground-service notification; the live step total is shown inside the app only. Install a newly built APK to load native changes; website deployments do not update an older installed wrapper. After installing, enable daily step counting and grant Physical activity permission. The first sensor sample is a baseline; walk with the phone to obtain subsequent samples. Rewards sync automatically when the session and internet connection are available.
+The widget release is version `1.0.16` (code `16`). It adds a resizable home-screen widget: square widgets switch between Streak and Steps, and wide widgets show both. Widget data refreshes when the member opens Zenith; daily steps reset on the India business date and expired streaks do not remain visible indefinitely.
+
+This release removes the Android step foreground service and ongoing notification. Sensor collection runs while Zenith is in the foreground; background collection is no longer guaranteed. Reopening the app refreshes the available readings. Admin pushes and scheduled membership reminders still use the separate Zenith Updates channel. Website deployments cannot update native widget/tracking code on an older installed wrapper.
 
 After Gradle dependencies are available locally:
 
@@ -50,7 +52,7 @@ The Android manifest includes:
 
 - `INTERNET` for loading the Vercel app and API.
 - `CAMERA` for staff QR scanning.
-- `ACTIVITY_RECOGNITION` for step counting, health foreground service permissions, and boot recovery.
+- `ACTIVITY_RECOGNITION` for foreground step counting. This release does not request health foreground-service or boot-recovery permissions.
 
 ## Notifications Later
 
