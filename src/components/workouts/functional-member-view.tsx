@@ -43,8 +43,8 @@ export function FunctionalMemberView() {
     setReady(false); setFailed(false); setPlaying(false); setRevision(value => value + 1);
   }
 
-  return <main aria-label="Functional batches" className={playing ? "fixed inset-0 z-[100] bg-[#020617]" : "mx-auto max-w-5xl px-3 pb-28 pt-4 sm:px-8"}>
-    <div className={playing ? "relative h-[100dvh]" : "relative min-h-[480px] overflow-hidden rounded-3xl border border-zenith-400/20 bg-[#020617]"}>
+  return <main aria-label="Functional batches" className={playing ? "fixed inset-0 z-[100] bg-[#07110e]" : "mx-auto max-w-5xl px-3 pb-28 pt-4 sm:px-8"}>
+    <div className={playing ? "relative h-[100dvh]" : "relative min-h-[480px] overflow-hidden rounded-3xl border border-zenith-400/20 bg-[#07110e]"}>
       {!ready && <div role="status" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-[#07110e] p-6 text-center text-sm text-white/65">
         {failed ? <><p>Functional batches could not load. Check your connection and try again.</p><button onClick={retry} className="flex min-h-11 items-center gap-2 rounded-xl bg-zenith-500 px-5 font-bold text-slate-950"><RefreshCw size={17} />Retry</button></> : <><LoaderCircle className="animate-spin text-zenith-400" /><p>Opening functional batches…</p></>}
       </div>}
