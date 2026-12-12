@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ query: vi.fn(), deliveries: vi.fn(), devices: vi.fn() }));
-vi.mock("@/lib/database/prisma", () => ({ prisma: { $queryRaw: db.query, notificationDelivery: { findMany: db.deliveries }, pushDevice: { findMany: db.devices } } }));
+const db = vi.hoisted(() => ({ users: vi.fn(), query: vi.fn(), deliveries: vi.fn(), devices: vi.fn() }));
+vi.mock("@/lib/database/prisma", () => ({ prisma: { user: { findMany: db.users }, $queryRaw: db.query, notificationDelivery: { findMany: db.deliveries }, pushDevice: { findMany: db.devices } } }));
 import { getRenewalReminderHistory } from "./renewal-reminder-history.service";
 
 beforeEach(() => { vi.resetAllMocks(); });
@@ -18,7 +18,14 @@ describe("renewal reminder history", () => {
       { ...base, id: "later", pushDeviceId: null, status: "PENDING", body: "Next cycle", data: { endDate: "2027-01-06", daysBeforeExpiry: 5 }, sentAt: null },
     ]);
     db.devices.mockResolvedValue([{ id: "iphone", platform: "IOS" }, { id: "android", platform: "ANDROID" }]);
+    db.users.mockResolvedValue([{ id: "member", member: { managementMemberId: "linked", memberships: [
+      { startDate: new Date("2026-11-06"), endDate: new Date("2026-12-06"), category: "Gym", managementMembershipId: "1" },
+      { startDate: new Date("2026-12-07"), endDate: new Date("2027-01-06"), category: "gym", managementMembershipId: "2" },
+      { startDate: new Date("2027-01-07"), endDate: new Date("2027-02-06"), category: "PT", managementMembershipId: "3" },
+      { startDate: new Date("2027-01-07"), endDate: new Date("2027-02-06"), category: "Gym", managementMembershipId: null },
+    ] } }]);
     const result = await getRenewalReminderHistory();
+    expect(result.rows.map(row => row.renewed)).toEqual([true, false]);
     expect(result.total).toBe(2);
     expect(result.rows[0].deliveries.map(row => row.id)).toEqual(["accepted", "failed"]);
     expect(result.rows[0].deliveries[0]).toMatchObject({ message: "Exact reminder text", status: "SENT", platform: "IOS", sentAt: "2026-12-05T04:17:00.000Z" });

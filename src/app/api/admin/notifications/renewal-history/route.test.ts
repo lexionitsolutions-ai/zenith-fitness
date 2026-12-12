@@ -14,8 +14,8 @@ describe("admin renewal reminder history", () => {
   it("validates pagination before querying and trims member search", async () => {
     expect((await GET(new Request("https://example.com/api/admin/notifications/renewal-history?page=-1"))).status).toBe(400);
     expect(mocks.history).not.toHaveBeenCalled();
-    expect((await GET(new Request("https://example.com/api/admin/notifications/renewal-history?search=%20ZF-673%20&page=2"))).status).toBe(200);
+    expect((await GET(new Request("https://example.com/api/admin/notifications/renewal-history?search=%20ZF-673%20&page=2&days=3"))).status).toBe(200);
     expect(mocks.auth).toHaveBeenCalledWith(["ADMIN"]);
-    expect(mocks.history).toHaveBeenCalledWith("ZF-673", 2);
+    expect(mocks.history).toHaveBeenCalledWith("ZF-673", 2, 3);
   });
 });
