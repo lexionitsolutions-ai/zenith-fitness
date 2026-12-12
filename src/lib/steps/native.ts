@@ -1,3 +1,4 @@
+import { clearNativeWidget } from "@/components/dashboard/widget-sync";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 export type NativeStepState = {
@@ -40,5 +41,8 @@ export function stepPlatformCopy(platform: NativeStepPlatform | null) {
 }
 
 export async function stopStepTracking() {
-  if (supportsNativeSteps()) await ZenithSteps.stop();
+  await Promise.all([
+    clearNativeWidget(),
+    supportsNativeSteps() ? ZenithSteps.stop() : undefined,
+  ]);
 }

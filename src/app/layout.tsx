@@ -1,4 +1,5 @@
 import "./globals.css";
+import { WidgetSync } from "@/components/dashboard/widget-sync";
 import type { Metadata, Viewport } from "next";
 import { MobileNavigationGestures } from "@/components/layout/mobile-navigation-gestures";
 import { PushNotificationRegistration } from "@/components/notifications/push-notification-registration";
@@ -36,6 +37,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <body>
         <AppResumeRecovery />
+        <WidgetSync />
         <PushNotificationRegistration />
         <MobileNavigationGestures />
         {children}
