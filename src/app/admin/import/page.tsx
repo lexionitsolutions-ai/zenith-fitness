@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Database, RefreshCw } from "lucide-react";
+import { RenewalReminderHistoryPanel } from "@/components/admin/renewal-reminder-history";
 type Batch = { id: string; status: string; totalRows: number; createdAt: string };
 export default function ImportPage() {
   const [batches, setBatches] = useState<Batch[]>([]);
@@ -24,7 +25,9 @@ export default function ImportPage() {
       <button disabled={busy} onClick={refresh} className="mt-5 flex min-h-12 items-center gap-3 rounded-xl bg-zenith-500 px-5 font-bold disabled:opacity-50"><RefreshCw className={busy ? "animate-spin" : ""} />{busy ? "Verifying…" : "Verify membership sync"}</button>
       {message && <p role="status" className="mt-4">{message}</p>}
     </section>
-    <h2 className="mt-10 text-xl font-bold">Previous import history</h2>
-    <div className="mt-4 space-y-3">{batches.map(b => <div key={b.id} className="rounded-xl border border-white/10 p-4">{new Date(b.createdAt).toLocaleString()} · {b.status} · {b.totalRows} rows</div>)}</div>
+    <RenewalReminderHistoryPanel />
+    <details className="mt-10 rounded-2xl border border-white/10 p-4"><summary className="cursor-pointer font-bold text-white/60">Previous import history</summary>
+      <div className="mt-4 space-y-3">{batches.map(b => <div key={b.id} className="rounded-xl border border-white/10 p-4">{new Date(b.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} · {b.status} · {b.totalRows} rows</div>)}</div>
+    </details>
   </main>;
 }
