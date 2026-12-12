@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useRef, useState } from "react";
 import { ScanLine, Search, Target } from "lucide-react";
 import { QrScanner } from "./qr-scanner";
 
@@ -20,36 +20,59 @@ type ScannedMember = {
 
 export function StaffConsole() {
   const [token, setToken] = useState("");
-  const [scanToken, setScanToken] = useState("");
+  const pending = useRef(false);
   const [scannedMember, setScannedMember] = useState<ScannedMember | null>(null);
-  const [scannerKey, setScannerKey] = useState(0);
+  const [busy, setBusy] = useState<"lookup" | "award" | null>(null);
+  const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
   const [member, setMember] = useState<Member | null>(null);
   const [message, setMessage] = useState("");
 
-  const scan = useCallback(async (value?: string) => {
-    const qr = (value ?? token).trim();
-    if (!qr) return;
-    setToken(qr);
-    setScanToken(qr);
-    const response = await fetch(`/api/staff/scan?qrToken=${encodeURIComponent(qr)}`);
-    const payload = await response.json();
-    setScannedMember(response.ok ? payload.data : null);
-    if (response.ok) setScanToken(payload.data.qrToken);
-    setMessage(response.ok ? "" : payload.error?.message);
-  }, [token]);
-
-  async function awardVisit() {
-    const qr = (scanToken || token).trim();
-    if (!qr) return;
-    const response = await fetch("/api/staff/scan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ qrToken: qr }) });
-    const payload = await response.json();
-    setMessage(response.ok ? (payload.data.alreadyAwarded ? "Attendance already recorded today" : `${payload.data.transaction?.points ?? 0} points awarded to ${payload.data.member.name}. Attendance recorded.`) : payload.error?.message);
-    if (response.ok) {
+  async function visit(action: "lookup" | "award", value = token) {
+    const qr = action === "award" ? scannedMember?.qrToken : value.trim();
+    if (!qr || pending.current) return;
+    pending.current = true;
+    setBusy(action);
+    const awarding = action === "award";
+    setStatus(awarding ? "Recording visit…" : "Checking member…");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(awarding ? "/api/staff/scan" : "/api/staff/scan?qrToken=" + encodeURIComponent(qr), {
+        signal: controller.signal,
+        cache: "no-store",
+        ...(awarding && {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ qrToken: qr }),
+        }),
+      });
+      const { data, error } = await response.json();
+      if (!response.ok) {
+        setStatus(error?.message || "Unable to process visit. Try again.");
+        return;
+      }
+      if (!awarding && data.visitPoints == null) {
+        setScannedMember(data);
+        setStatus("Member verified. Tap Record visit to award points.");
+        return;
+      }
+      const person = awarding ? data.member : data;
+      const points = awarding ? data.transaction?.points : data.visitPoints;
+      const result = points === 0
+        ? "Visit recorded today. No new points — daily limit reached."
+        : !awarding || data.alreadyAwarded
+          ? "Points already awarded today."
+          : points + (points === 1 ? " point awarded." : " points awarded.");
+      setStatus(person.name + " (" + person.admissionId + ") · " + result);
       setToken("");
-      setScanToken("");
       setScannedMember(null);
-      setScannerKey((value) => value + 1);
+    } catch {
+      setStatus(awarding ? "Visit unconfirmed. Check your connection and retry." : "Couldn't check member. Try scanning again.");
+    } finally {
+      clearTimeout(timer);
+      pending.current = false;
+      setBusy(null);
     }
   }
 
@@ -96,15 +119,17 @@ export function StaffConsole() {
       <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
         <h2 className="flex gap-2 font-bold"><ScanLine />Award daily visit</h2>
         <p className="mt-2 text-sm text-white/50">Scan QR, or enter mobile/admission ID. Only 5 visit points can be awarded per Indian calendar day.</p>
-        <QrScanner key={scannerKey} onScan={scan} />
-        <input value={token} onChange={(event) => { setToken(event.target.value); setScanToken(""); setScannedMember(null); }} placeholder="QR token, mobile, ZF-2, or 2" className="mt-4 w-full rounded-xl bg-black/20 p-3" />
-        <button onClick={() => scan()} className="mt-3 min-h-12 w-full rounded-xl bg-white/10 font-bold">Show member</button>
+        <QrScanner blocked={!!busy || !!scannedMember} onScan={(value) => void visit("lookup", value)} />
+        <input disabled={!!busy} value={token} onChange={(event) => { setToken(event.target.value); setStatus(""); setScannedMember(null); }} placeholder="QR token, mobile, ZF-2, or 2" className="mt-4 w-full rounded-xl bg-black/20 p-3" />
+        <button disabled={!!busy || !token.trim()} onClick={() => visit("lookup")} className="mt-3 min-h-12 w-full rounded-xl bg-white/10 font-bold">Show member</button>
         {scannedMember && <div className="mt-3 rounded-2xl bg-black/20 p-4">
-          <p className="text-sm text-white/50">Ready to award</p>
+          <p className="text-sm text-white/50">Confirm member</p>
           <b className="mt-1 block text-lg">{scannedMember.name}</b>
           <span className="text-sm text-zenith-400">{scannedMember.admissionId}</span>
         </div>}
-        <button onClick={awardVisit} disabled={!scanToken} className="mt-3 min-h-12 w-full rounded-xl bg-zenith-500 font-bold disabled:cursor-not-allowed disabled:opacity-45">Record visit · Up to 5 daily points</button>
+        <button onClick={() => visit("award")} disabled={!!busy || !scannedMember} className="mt-3 min-h-12 w-full rounded-xl bg-zenith-500 font-bold disabled:cursor-not-allowed disabled:opacity-45">{busy === "award" ? "Recording…" : "Record visit · Up to 5 daily points"}</button>
+        <p role="status" className="mt-3 min-h-6 text-center text-sm font-semibold text-zenith-400">{status}</p>
+        {scannedMember && <button disabled={!!busy} onClick={() => { setScannedMember(null); setToken(""); setStatus(""); }} className="min-h-11 w-full text-sm">Cancel and scan another member</button>}
       </section>
       <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
         <h2 className="flex gap-2 font-bold"><Search />Find member</h2>

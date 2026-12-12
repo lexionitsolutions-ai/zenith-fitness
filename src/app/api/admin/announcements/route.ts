@@ -8,17 +8,16 @@ const IST_OFFSET_MINUTES = 330;
 
 const rawSchema = z
   .object({
-    title: z.string().trim().min(2).max(100),
-    message: z.string().trim().max(1000).optional(),
+    title: z.string().trim().min(2, "Enter a title of at least 2 characters.").max(160, "Keep the title under 161 characters. Move extra details to the message."),
+    message: z.string().trim().max(1000, "Use up to 1,000 characters in the message.").optional(),
     imageData: z
       .string()
-      .max(2_800_000)
+      .max(2_800_000, "The image is too large. Choose a smaller image.")
       .refine((value) => !value || /^data:image\/(jpeg|png|webp);base64,/.test(value), "Use a JPEG, PNG, or WebP image")
       .optional(),
-    startsAt: z.string().min(1),
+    startsAt: z.string().min(1, "Choose a start date and time."),
     endsAt: z.string().nullable().optional(),
-  })
-  .refine((value) => Boolean(value.message || value.imageData), { message: "Add text or an image" });
+  });
 
 function parseAdminDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
@@ -29,7 +28,11 @@ function parseAdminDate(value: string) {
 }
 
 function parseAnnouncementInput(input: unknown) {
-  const value = rawSchema.parse(input);
+  const result = rawSchema.safeParse(input);
+  if (!result.success) {
+    throw new AppError("INVALID_ANNOUNCEMENT", result.error.issues[0].message, 400);
+  }
+  const value = result.data;
   const data = {
     ...value,
     startsAt: parseAdminDate(value.startsAt),
@@ -67,16 +70,22 @@ export async function POST(req: Request) {
     const session = await admin();
     const value = parseAnnouncementInput(await req.json());
     const data = await prisma.announcement.create({ data: { ...value, createdById: session.userId } });
-    const queued = await queueAnnouncementNotification(data);
+    let queuedCount = 0;
+    let notificationError = false;
     let delivery = null;
 
     try {
-      delivery = await sendPendingNotifications();
+      if (data.startsAt <= new Date()) {
+        const queued = await queueAnnouncementNotification(data);
+        queuedCount = queued.queued;
+        if (queuedCount) delivery = await sendPendingNotifications();
+      }
     } catch (error) {
+      notificationError = true;
       console.error("Announcement notification delivery failed", error);
     }
 
-    return Response.json({ success: true, data: { ...data, notifications: { queued: queued.queued, delivery } } });
+    return Response.json({ success: true, data: { ...data, notifications: { queued: queuedCount, delivery, notificationError } } });
   } catch (error) {
     return apiError(error);
   }

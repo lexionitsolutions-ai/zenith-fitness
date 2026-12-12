@@ -112,6 +112,8 @@ export async function awardDailyVisit(qrToken: string, staffUserId: string) {
   });
 }
 
+export const visitQrPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export async function findMemberForDailyVisit(input: string) {
   const value = input.trim();
   if (!value) throw new AppError("SEARCH_REQUIRED", "Enter QR token, Admission ID, or mobile number.");
@@ -122,20 +124,26 @@ export async function findMemberForDailyVisit(input: string) {
     normalizedAdmissionId && /^\d+$/.test(normalizedAdmissionId)
       ? `ZF-${normalizedAdmissionId}`
       : normalizedAdmissionId?.replace(/^ZF-?(\d+)$/, "ZF-$1");
-  const isQrToken = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  const isQrToken = visitQrPattern.test(value);
 
   const member = await prisma.member.findFirst({
-    where: {
+    where: isQrToken ? { qrToken: value } : {
       OR: [
-        isQrToken ? { qrToken: value } : undefined,
         admissionId ? { admissionId } : undefined,
         digits.length >= 10 ? { mobileNumber: { endsWith: digits.slice(-10) } } : undefined,
       ].filter(Boolean) as { qrToken?: string; admissionId?: string; mobileNumber?: { endsWith: string } }[],
     },
-    select: { qrToken: true, admissionId: true, fullName: true, qrCodeActive: true },
+    select: {
+      qrToken: true, admissionId: true, fullName: true, qrCodeActive: true,
+      pointTransactions: {
+        where: { businessDate: indiaBusinessDate(), transactionType: "DAILY_VISIT" },
+        select: { points: true },
+        take: 1,
+      },
+    },
   });
   if (!member || !member.qrCodeActive) throw new AppError("MEMBER_NOT_FOUND", "Member not found or QR is inactive.", 404);
-  return { qrToken: member.qrToken, admissionId: member.admissionId, name: member.fullName };
+  return { qrToken: member.qrToken, admissionId: member.admissionId, name: member.fullName, visitPoints: member.pointTransactions[0]?.points ?? null };
 }
 
 type PointsRanking = { memberId: string; fullName: string; admissionId: string; totalPoints: bigint; monthlyPoints: bigint; monthlyVisits: bigint; currentStreak: bigint };

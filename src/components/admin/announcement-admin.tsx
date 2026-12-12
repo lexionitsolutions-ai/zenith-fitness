@@ -68,10 +68,10 @@ export function AnnouncementAdmin({ initial }: { initial: Row[] }) {
       }
 
       const notifications = result.data.notifications;
-      setMessage(`Announcement published. Queued ${notifications?.queued ?? 0} notifications. Sent ${notifications?.delivery?.sent ?? 0}, failed ${notifications?.delivery?.failed ?? 0}.`);
+      setMessage(notifications?.notificationError ? "Announcement saved. Push delivery could not be confirmed. Do not republish." : new Date(result.data.startsAt) > new Date() ? "Announcement scheduled." : `Announcement published. Queued ${notifications?.queued ?? 0} notifications. Sent ${notifications?.delivery?.sent ?? 0}, failed ${notifications?.delivery?.failed ?? 0}.`);
       formElement.reset();
       setImage(undefined);
-      await refreshRows();
+undefined
       router.refresh();
     } finally {
       setPublishing(false);
@@ -92,8 +92,8 @@ export function AnnouncementAdmin({ initial }: { initial: Row[] }) {
       <h1 className="text-3xl font-black">Announcements</h1>
 
       <form onSubmit={submit} className="mt-7 space-y-4 rounded-3xl border border-white/10 bg-white/5 p-6">
-        <input name="title" required placeholder="Announcement title" className="w-full rounded-xl bg-black/20 p-3" />
-        <textarea name="message" placeholder="Message, WhatsApp group link, or any URL members should open" className="w-full rounded-xl bg-black/20 p-3" />
+        <input name="title" required minLength={2} placeholder="Announcement title (2–160 characters)" className="w-full rounded-xl bg-black/20 p-3" />
+        <textarea name="message" rows={4} placeholder="Optional message or link (up to 1,000 characters)" className="w-full rounded-xl bg-black/20 p-3" />
         <label className="block text-sm">
           Optional image
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => choose(event.target.files?.[0])} className="mt-2 block w-full" />
@@ -115,7 +115,7 @@ export function AnnouncementAdmin({ initial }: { initial: Row[] }) {
         </button>
       </form>
 
-      {message && <p className="mt-4 rounded-xl bg-white/10 p-4">{message}</p>}
+      {message && <p role="status" className="mt-4 rounded-xl bg-white/10 p-4">{message}</p>}
 
       <section className="mt-8 space-y-3">
         <h2 className="text-xl font-bold">Recent posts</h2>
