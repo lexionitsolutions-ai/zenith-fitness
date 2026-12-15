@@ -1,3 +1,5 @@
+import { pendingJob, readable } from "@/services/pt-pending";
+import { RetryEstimate } from "./retry";
 import { available } from "@/services/pt-gemini";
 import { FoodInput } from "./food-input";
 import { customFoods } from "@/services/pt-custom";
@@ -94,6 +96,15 @@ export async function Diet({
     where: { planId: p.id, day: { gte: first, lt: next } },
     orderBy: { createdAt: "asc" },
   });
+  const pending = meals
+    .flatMap((m) => {
+      const job = pendingJob(m.breakdown);
+      return job ? [{ id: m.id, day: m.day, next: job.next }] : [];
+    })
+    .sort((a, b) => a.next - b.next);
+  const pendingDays = new Set(pending.map((m) => m.day));
+  const retry = pending[0];
+  const ai = available(p.member.birthDate);
   const selected = meals.filter((m) => m.day === date);
   const target = (d: string) => p.targets.find((t) => t.day <= d)!;
   const totals = new Map<string, number>();
@@ -106,12 +117,14 @@ export async function Diet({
     "day=" +
     d;
   const color = (d: string) =>
-    ({
-      "No meals": "text-gray-400 bg-white/5",
-      "Over target": "text-red-300 bg-red-500/15",
-      "In progress": "text-amber-300 bg-amber-500/10",
-      "Within target": "text-green-300 bg-green-500/15",
-    })[status(totals.get(d) || 0, target(d).kcal, d === now, totals.has(d))];
+    pendingDays.has(d)
+      ? "bg-amber-500/10 text-amber-300"
+      : {
+          "No meals": "text-gray-400 bg-white/5",
+          "Over target": "text-red-300 bg-red-500/15",
+          "In progress": "text-amber-300 bg-amber-500/10",
+          "Within target": "text-green-300 bg-green-500/15",
+        }[status(totals.get(d) || 0, target(d).kcal, d === now, totals.has(d))];
   const planId = p.id;
   const custom = editable ? await customFoods() : [];
   function editor(meal?: (typeof meals)[number]) {
@@ -145,29 +158,43 @@ export async function Diet({
           </details>
         </>
       )}
+      {retry && ai && (
+        <RetryEstimate id={retry.id} planId={planId} next={retry.next} />
+      )}
       <section className={card}>
         <p>
           {date === now ? "Today" : date} · {t.goal}
         </p>
         <h2 className="text-2xl font-bold">
+          {pendingDays.has(date) && "So far · "}
           {total} / {t.kcal} kcal
         </h2>
         <div className="h-2 overflow-hidden rounded-full bg-black/40">
           <div
             className={
-              total > t.kcal ? "h-full bg-red-400" : "h-full bg-green-400"
+              pendingDays.has(date)
+                ? "h-full bg-amber-400"
+                : total > t.kcal
+                  ? "h-full bg-red-400"
+                  : "h-full bg-green-400"
             }
             style={{ width: Math.min(100, (total / t.kcal) * 100) + "%" }}
           />
         </div>
         <p className={"rounded-lg p-2 " + color(date)}>
-          {status(total, t.kcal, date === now, selected.length > 0)} · {Math.abs(t.kcal - total)}{" "}
-          kcal{" "}
-          {total > t.kcal
-            ? "over"
-            : date === now
-              ? "remaining"
-              : "below target"}
+          {pendingDays.has(date) ? (
+            "Saved · Calorie total pending"
+          ) : (
+            <>
+              {status(total, t.kcal, date === now, selected.length > 0)} ·{" "}
+              {Math.abs(t.kcal - total)} kcal{" "}
+              {total > t.kcal
+                ? "over"
+                : date === now
+                  ? "remaining"
+                  : "below target"}
+            </>
+          )}
         </p>
         <small>Estimated calories · Times in IST</small>
       </section>
@@ -182,11 +209,23 @@ export async function Diet({
             })}
           </b>
           <p className="break-words">{m.description}</p>
+          {pendingJob(m.breakdown) && (
+            <p role="status" className="text-sm text-amber-200">
+              {ai
+                ? "Meal saved. Unmatched items are pending. We’ll retry automatically. Check the breakdown for items you can clarify."
+                : !p.member.birthDate
+                  ? "Meal saved. Ask staff to add your birth date for adult AI estimates, or choose a suggested food."
+                  : "Meal saved. AI estimates are unavailable for this account. Choose a suggested food to complete the total."}
+            </p>
+          )}
           <details>
             <summary className="text-amber-300">
+              {pendingJob(m.breakdown) && "So far · "}
               {m.kcal} kcal · Breakdown
             </summary>
-            <p className="whitespace-pre-line text-sm">{m.breakdown}</p>
+            <p className="whitespace-pre-line text-sm">
+              {readable(m.breakdown)}
+            </p>
           </details>
           {editable && (
             <details>
@@ -203,9 +242,10 @@ export async function Diet({
         <section className={card}>
           <b>Meal {selected.length + 1}</b>
           <p className="text-sm text-white/70">
-            Add one food per row. Household portions are approximate. Your trainer can see saved meals.{" "}
+            Add one food per row. Household portions are approximate. Your
+            trainer can see saved meals.{" "}
             {available(p.member.birthDate) &&
-              "Only unknown food names go to Google Gemini for estimates. Google may review these names. Enter foods only, without personal details."}
+              "Unmatched food names go to Google Gemini for estimates, including later retries. Google may review these names. Enter foods only, without personal details."}
           </p>
           {editor()}
         </section>
@@ -247,6 +287,7 @@ export async function Diet({
                     }
                   >
                     {i + 1}
+                    {pendingDays.has(d) && "…"}
                   </Link>
                 ) : (
                   <span className="block py-3 opacity-30">{i + 1}</span>

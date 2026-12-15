@@ -133,6 +133,9 @@ for (const [fruit, id, variants] of juices) {
 }
 // Approximate portions for local dishes without a matching standard recipe.
 for (const [name, aliases, kcal, serving, liquid] of [
+  ["Sprite", ["regular sprite"], 38, 200, true],
+  ["Beetroot Juice", ["beet juice", "beet root juice"], 40, 200, true],
+  ["Onion Rings", ["fried onion rings"], 310, 100, false],
   ["Kothimbir Vadi", ["kothimbir wadi", "कोथिंबीर वडी"], 240, 35, false],
   ["Matki Usal", ["mataki usal", "मटकी उसळ"], 125, 150, false],
   ["Varan Bhat", ["varan bhaat", "वरण भात"], 125, 250, false],

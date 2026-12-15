@@ -2,7 +2,9 @@
 import { prisma as db } from "@/lib/database/prisma";
 import { requireActiveRole } from "@/lib/auth/authorize";
 import { customFoods } from "@/services/pt-custom";
-import { estimate } from "@/services/pt-calories";
+import { after } from "next/server";
+import { prepareMeal, pendingJob } from "@/services/pt-pending";
+import { settleMeal } from "@/services/pt-worker";
 import { today } from "./dates";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -73,25 +75,24 @@ export async function save(_: string, f: FormData) {
         const description = String(f.get("description") || "").trim();
         if (!description || description.length > 12000)
           return "Enter a meal up to 12,000 characters.";
-        const plan = await db.ptPlan.findUniqueOrThrow({
-          where,
-          select: { member: { select: { birthDate: true } } },
-        });
-        const items = await estimate(
+        const prepared = prepareMeal(
           description,
           await customFoods(description),
-          plan?.member.birthDate,
         );
-        if (!items)
-          return "Could not estimate every item. Check the food names and portions, choose a suggestion or retry later if AI estimates are unavailable.";
-        const data = {
-          description,
-          kcal: items.reduce((s, i) => s + i.kcal, 0),
-          breakdown: items
-            .map((i) => i.food + " · " + i.kcal + " kcal")
-            .join("\n"),
-        };
-        await db.ptPlan.update({
+        if (!prepared)
+          return "Enter a food and a positive quantity in each row.";
+        const data = { description, ...prepared };
+        const pending = pendingJob(data.breakdown);
+        const saved = await db.ptPlan.update({
+          select: {
+            id: true,
+            meals: pending
+              ? {
+                  where: { day, breakdown: data.breakdown },
+                  select: { id: true },
+                }
+              : false,
+          },
           where,
           data: {
             meals: f.has("mealId")
@@ -99,6 +100,8 @@ export async function save(_: string, f: FormData) {
               : { create: { ...data, day } },
           },
         });
+        const mealId = pending && saved.meals?.[0]?.id;
+        if (mealId) after(() => settleMeal(mealId, planId));
       }
     }
   } catch (e) {
@@ -106,7 +109,22 @@ export async function save(_: string, f: FormData) {
       return "This member already has a trainer.";
     return "Unable to save. Check your connection and refresh before retrying.";
   }
+  revalidatePath("/diet-consultation");
   revalidatePath("/diet-logging");
   revalidatePath("/staff/pt-diet");
   return "Saved";
+}
+
+export async function refreshEstimate(id: string, planId: string) {
+  const actor = await requireActiveRole(["MEMBER", "STAFF"]);
+  if (actor.role === "MEMBER" && !actor.memberId) return;
+  const owner =
+    actor.role === "MEMBER"
+      ? { memberId: actor.memberId! }
+      : { trainerId: actor.userId };
+  const plan = await db.ptPlan.findFirst({
+    where: { id: planId, endedAt: null, ...owner },
+    select: { id: true },
+  });
+  if (plan) await settleMeal(id, plan.id);
 }

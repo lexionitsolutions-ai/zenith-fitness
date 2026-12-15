@@ -4,6 +4,7 @@ import { save } from "./actions";
 import { today } from "./dates";
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
+  after: vi.fn(),
   create: vi.fn(),
   findMember: vi.fn(),
   update: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock("@/lib/auth/authorize", () => ({ requireActiveRole: mocks.auth }));
 vi.mock("@/lib/database/prisma", () => ({
   prisma: { ptPlan: mocks, member: { findUniqueOrThrow: mocks.findMember } },
 }));
+vi.mock("next/server", () => ({after:mocks.after}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 beforeEach(() => vi.clearAllMocks());
 function submit(fields: Record<string, string>) {
@@ -57,6 +59,7 @@ it("uses the authenticated member and server-calculated calories", async () => {
   ).toBe("Saved");
   expect(mocks.update).toHaveBeenCalledWith({
     where: { id: "plan", memberId: "member", endedAt: null },
+    select: {id:true, meals:false},
     data: { meals: { create: expect.objectContaining({ kcal: 210 }) } },
   });
 });
@@ -100,3 +103,14 @@ it.each(["ZF-24", "HH-24", "DC-24", "PT-24", "ZF-20261213-0066"])(
     });
   },
 );
+
+it("persists known calories before scheduling a missing food lookup", async () => {
+  mocks.auth.mockResolvedValue({ role: "MEMBER", memberId: "member" });
+  mocks.update.mockResolvedValueOnce({meals:[{id:"meal"}]});
+  expect(await submit({op:"meal",day:today(),description:"2 roti, 1 can fizzmock"})).toBe("Saved");
+  expect(mocks.update.mock.calls[0][0].data.meals.create).toMatchObject({
+    kcal:210,breakdown:expect.stringContaining("1 can fizzmock"),
+  });
+  expect(mocks.after).toHaveBeenCalledTimes(1);
+  expect(mocks.after.mock.invocationCallOrder[0]).toBeGreaterThan(mocks.update.mock.invocationCallOrder[0]);
+});

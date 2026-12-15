@@ -1,3 +1,4 @@
+import { pendingJob } from "@/services/pt-pending";
 import { Diet, Target, card, wrap } from "../../diet-logging/view";
 import { today } from "../../diet-logging/dates";
 import { getSession } from "@/lib/auth/session";
@@ -41,7 +42,10 @@ export default async function Page({
     include: {
       member: { select: { fullName: true, admissionId: true } },
       targets: { orderBy: { day: "desc" }, take: 1 },
-      meals: { where: { day: today() }, select: { kcal: true } },
+      meals: {
+        where: { day: today() },
+        select: { kcal: true, breakdown: true },
+      },
     },
     orderBy: { member: { fullName: "asc" } },
   });
@@ -87,6 +91,7 @@ export default async function Page({
       </details>
       <h2>Today · {plans.length} PT members</h2>
       {plans.map((p) => {
+        const pending = p.meals.some((m) => pendingJob(m.breakdown));
         const total = p.meals.reduce((a, b) => a + b.kcal, 0),
           t = p.targets[0];
         return (
@@ -101,19 +106,23 @@ export default async function Page({
             <p className="text-sm text-white/70">{t.goal}</p>
             <p
               className={
-                !p.meals.length
-                  ? "text-gray-400"
-                  : total > t.kcal
-                    ? "text-red-300"
-                    : "text-amber-300"
+                pending
+                  ? "text-amber-300"
+                  : !p.meals.length
+                    ? "text-gray-400"
+                    : total > t.kcal
+                      ? "text-red-300"
+                      : "text-amber-300"
               }
             >
               {total} / {t.kcal} kcal ·{" "}
-              {!p.meals.length
-                ? "No meals"
-                : total > t.kcal
-                  ? "Over target"
-                  : "In progress"}
+              {pending
+                ? "Partial · Calories pending"
+                : !p.meals.length
+                  ? "No meals"
+                  : total > t.kcal
+                    ? "Over target"
+                    : "In progress"}
             </p>
           </Link>
         );
