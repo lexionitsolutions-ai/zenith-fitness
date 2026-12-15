@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Footprints, MapPin, Plane, RefreshCw, Award } from "lucide-react";
+import { ChevronDown, Footprints, MapPin, Plane, RefreshCw, Instagram } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { STEP_MILESTONES } from "@/lib/utils/step-rules";
@@ -90,7 +90,7 @@ export function StepCounterCard({ memberName }: { memberName: string }) {
 
   const steps = Math.max(data?.steps ?? 0, sensor?.businessDate === data?.businessDate ? sensor?.steps ?? 0 : 0);
   const next = STEP_MILESTONES.find(value => value > steps);
-  return <article className="rounded-3xl border border-zenith-400/25 bg-gradient-to-br from-emerald-900/40 to-[#0a1811] p-3 sm:p-4">
+  return <article className="min-w-0 rounded-3xl border border-zenith-400/25 bg-gradient-to-br from-emerald-900/40 to-[#0a1811] p-3 sm:p-4">
     <header className="flex items-center gap-2">
       <button type="button" aria-expanded={expanded} aria-controls="step-rules" onClick={() => setExpanded(value => !value)}
         className="flex min-h-11 flex-1 items-center justify-between gap-2 text-left">
@@ -99,13 +99,19 @@ export function StepCounterCard({ memberName }: { memberName: string }) {
         <span className="ml-auto text-right text-xs text-amber-200">{data?.stepPoints ?? 0} step pts<br />{data?.activityPoints ?? 0}/5 daily pts</span>
         <ChevronDown size={19} className={expanded ? "rotate-180" : ""} />
       </button>
+      <button type="button" aria-label="Share today's steps on Instagram" disabled={!data || !steps}
+        onClick={() => data && setAchievement({ name: memberName, steps, points: data.activityPoints, businessDate: data.businessDate, location: data.location, protectedStreak: data.streakPreserved })}
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-pink-300/25 bg-pink-400/10 text-pink-300 disabled:opacity-50">
+        <Instagram size={23} />
+      </button>
     </header>
     <div role="progressbar" aria-label="Steps towards 15,555" aria-valuenow={Math.min(steps, 15555)} aria-valuemin={0} aria-valuemax={15555} className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/30"><div className="h-full rounded-full bg-zenith-400 transition-all" style={{ width: `${Math.min(100, steps / 15555 * 100)}%` }} /></div>
     <ol className="mt-2 grid grid-cols-5 gap-1 text-center">{STEP_MILESTONES.map((threshold, index) => <li key={threshold} className={`rounded-lg py-1 ${steps >= threshold ? "bg-zenith-400/15 text-zenith-200" : "bg-white/5 text-white/70"}`}><p className="text-[10px] sm:text-xs">{threshold.toLocaleString("en-IN")}</p><p className="mt-1 text-xs font-bold">{index + 1} pt{index ? "s" : ""}</p></li>)}</ol>
-    <div className="mt-2 border-t border-white/10 pt-2"><div className="flex items-center justify-between gap-4"><div><h3 className="flex items-center gap-2 font-bold"><Plane size={18} /> Vacation mode</h3><p className="mt-1 text-xs text-white/50">{data?.vacation.active ? `On · ${data.vacation.location} · Scan points paused` : vacationOpen ? "Save your destination to activate." : "Off · Scan points enabled"}</p></div>
+    <div className="mt-2 border-t border-white/10 pt-2"><div className="flex items-center justify-between gap-4"><div><h3 className="flex items-center gap-2 font-bold"><Plane size={18} /> Vacation mode</h3><p className="text-xs text-white/65">{data?.vacation.active ? `On · ${data.vacation.location} · Scan points paused` : vacationOpen ? "Save your destination to activate." : "Off · Scan points enabled"}</p></div>
       <button type="button" role="switch" aria-checked={Boolean(data?.vacation.active)} aria-label="Vacation mode" disabled={!data || busy} onClick={() => {
         if (data?.vacation.active) void vacation(false); else setVacationOpen(value => !value);
       }} className={`flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-colors disabled:opacity-40 ${data?.vacation.active ? "bg-zenith-400" : "bg-white/20"}`}><span className={`h-6 w-6 rounded-full bg-white shadow transition-transform ${data?.vacation.active ? "translate-x-6" : ""}`} /></button></div>
+      <p className="mt-2 text-xs font-bold leading-snug text-amber-200">Only switch on Vacation Mode when you’re out of station or won’t visit the gym.</p>
       {vacationOpen && <form onSubmit={event => { event.preventDefault(); void vacation(true); }} className="mt-4"><label htmlFor="vacation-destination" className="flex items-center gap-2 text-xs font-bold"><MapPin size={15} /> Where are you travelling?</label><input id="vacation-destination" required maxLength={100} autoFocus value={destination} onChange={event => setDestination(event.target.value)} placeholder="For example, Goa" className="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-black/25 px-4 text-sm" /><button type="submit" disabled={busy || !destination.trim()} className="mt-3 min-h-11 w-full rounded-xl bg-zenith-400 px-4 text-sm font-bold text-black disabled:opacity-40">{busy ? "Saving..." : "Start vacation mode"}</button></form>}
       {data?.location && !data.vacation.active && <p className="mt-3 text-xs text-white/50">Today's vacation activity: {data.location}. Vacation mode is now off.</p>}
     </div>
@@ -115,7 +121,7 @@ export function StepCounterCard({ memberName }: { memberName: string }) {
         <li>Post a photo of Zenith Fitness on Instagram with <b>@zenithfitness360</b> clearly visible for staff verification.</li>
         <li>Walk at least <b>8,000 steps</b> for 1 point. Higher milestones earn up to 5 points.</li>
       </ul>
-      <p>Going out of station? Turn on Vacation Mode to earn step rewards while away. Scan points pause until you switch it off.</p>
+      <p>Scan points pause until you switch Vacation Mode off.</p>
       <button type="button" onClick={() => void refresh()} className="flex min-h-11 items-center gap-2 text-xs text-zenith-300"><RefreshCw size={16} /> Refresh steps · Resets at midnight IST</button>
     <p className="mt-4 text-sm leading-relaxed text-white/65">{data?.streakPreserved ? `Achievement unlocked! Your steps have protected today's streak.${next ? ` Next milestone: ${next.toLocaleString("en-IN")} steps.` : " All five milestones completed!"}` : data?.eligible ? `${steps < 8000 ? `${(8000 - steps).toLocaleString("en-IN")} more steps to protect your streak.` : "Goal reached. Waiting for your next sync."} Step rewards sync automatically.` : "Counting all week. Step rewards protect your streak on Sundays and vacation days."}</p>
     <p className="mt-2 text-xs leading-relaxed text-white/70">Scans, photo attendance and step rewards share a five-point daily limit. 8,000 eligible steps protect your streak. An active membership is required for rewards.</p>
@@ -123,7 +129,6 @@ export function StepCounterCard({ memberName }: { memberName: string }) {
     {native && sensor?.enabled && sensor.permitted && <p className="mt-3 text-xs text-zenith-300">{copy.trackingStatus}{sensor.lastSyncedAt ? ` Last synced ${new Date(sensor.lastSyncedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}.` : " Waiting for first sync."}</p>}
     </div>
     {native && (!sensor?.permitted || !sensor?.enabled) && <button type="button" onClick={enable} disabled={!data || busy || sensor?.available === false} className="mt-4 min-h-12 w-full rounded-xl bg-zenith-400 px-4 font-bold text-black disabled:opacity-50">{sensor?.available === false ? "Step counting unavailable on this device" : "Enable daily step counting"}</button>}
-    {data?.streakPreserved && <button type="button" onClick={() => setAchievement({ name: memberName, steps: data.steps, points: data.activityPoints, businessDate: data.businessDate, location: data.location })} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-amber-200/25 bg-amber-200/10 px-4 text-sm font-bold text-amber-100"><Award size={19} /> Save or share achievement</button>}
     {error && <p role="alert" className="mt-3 text-sm text-amber-200">{error}</p>}
     {achievement && <StepStoryDialog achievement={achievement} onClose={() => setAchievement(undefined)} />}
   </article>;

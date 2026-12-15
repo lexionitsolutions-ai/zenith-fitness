@@ -2,6 +2,7 @@ export type StepAchievement = {
   name: string;
   steps: number;
   points: number;
+  protectedStreak?: boolean;
   businessDate: string;
   location: string | null;
 };
@@ -32,7 +33,7 @@ export async function createStepStory(data: StepAchievement, photo?: File): Prom
   ctx.beginPath(); ctx.roundRect(54, 100, 972, 1720, 44); ctx.stroke();
   text("Z E N I T H", 260, 58, "#efd898");
   text("FITNESS BEYOND THE GYM", 318, 24, "#b6cbbc", 500);
-  text(data.location ? "VACATION ACHIEVEMENT" : "SUNDAY ACHIEVEMENT", 450, 32, "#efd898");
+  text(data.location ? "VACATION ACHIEVEMENT" : new Date(data.businessDate).getUTCDay() === 0 ? "SUNDAY ACHIEVEMENT" : "DAILY STEPS", 450, 32, "#efd898");
   if (data.location) text(data.location, 515, 46);
   // A vector seal stays sharp in both the preview and exported story.
   ctx.save(); ctx.translate(540, 880); ctx.beginPath();
@@ -50,7 +51,7 @@ export async function createStepStory(data: StepAchievement, photo?: File): Prom
   text(data.steps.toLocaleString("en-IN"), 925, 108, "#fff8df");
   text("ZENITH ACHIEVER", 1000, 27, "#eed18a");
   text(data.name.trim() || "Zenith member", 1280, 64);
-  text("STREAK PROTECTED", 1380, 40, "#efd898");
+  text(data.protectedStreak ? "STREAK PROTECTED" : "EVERY STEP COUNTS", 1380, 40, "#efd898");
   text(`${data.points} / 5 DAILY ACTIVITY POINTS`, 1450, 28, "#c3d5c7");
   text("Every step is showing up for myself.", 1580, 32, "#f5ebd2", 500);
   text(new Date(`${data.businessDate}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }), 1710, 25, "#b6cbbc", 500);

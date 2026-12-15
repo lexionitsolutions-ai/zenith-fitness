@@ -1,4 +1,4 @@
-﻿import {
+import {
   localMeal,
   parsePortion,
   portions,
@@ -23,8 +23,13 @@ export async function estimate(
     else if (!localMeal(part, custom)) return null;
   }
   if (!missing.size) return null;
-  const additional = await lookupUnknown([...missing], birthDate);
-  if (!additional) return null;
+  const additional: Food[] = [];
+  const names = [...missing];
+  for (let i = 0; i < names.length; i += 6) {
+    const batch = await lookupUnknown(names.slice(i, i + 6), birthDate);
+    if (!batch) return null;
+    additional.push(...batch);
+  }
   const result = localMeal(input, [...custom, ...additional]);
   return (
     result?.map((item) =>

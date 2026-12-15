@@ -140,10 +140,10 @@ export function ZeeStreakCard(props: ZeeStreakProps) {
   const openGallery = (button: HTMLButtonElement) => { opener.current = button; setGalleryOpen(true); };
   const closeGallery = () => { setGalleryOpen(false); requestAnimationFrame(() => opener.current?.focus()); };
 
-  return <article className="zee-card relative min-w-0 overflow-hidden rounded-3xl border border-amber-300/25 bg-gradient-to-br from-amber-300/[.09] via-amber-300/[.04] to-emerald-950/30 self-start p-3 sm:p-4">
+  return <article className="zee-card relative min-w-0 overflow-hidden rounded-3xl border border-amber-300/25 bg-gradient-to-br from-amber-300/[.09] via-amber-300/[.04] to-emerald-950/30 flex flex-col justify-between p-3 sm:p-4">
     <div className="flex items-center gap-3">
       <button type="button" onClick={event => openGallery(event.currentTarget)} aria-label="Meet Zee and explore her evolution"
-        className="relative h-16 w-14 shrink-0">
+        className="relative h-24 w-20 shrink-0">
         <ZeeImage key={progress.stage.image} stage={progress.stage} />
       </button>
       <div className="min-w-0 flex-1">

@@ -60,7 +60,7 @@ export function StepStoryDialog({ achievement, onClose }: { achievement: StepAch
       <header className="flex items-center justify-between gap-3"><h2 id={titleId} className="text-xl font-black">Your achievement seal</h2>
         <button type="button" autoFocus onClick={onClose} aria-label="Close achievement" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10"><X size={20} /></button></header>
       <div className="mx-auto mt-4 aspect-[9/16] w-full max-w-[27dvh] overflow-hidden rounded-2xl bg-black/20">
-        {story ? <img src={story.url} alt={`Zenith achievement: ${achievement.steps.toLocaleString()} steps completed${achievement.location ? ` in ${achievement.location}` : " on Sunday"}`} width={1080} height={1920} className="h-full w-full object-contain" />
+        {story ? <img src={story.url} alt={`Zenith achievement: ${achievement.steps.toLocaleString()} steps completed${achievement.location ? ` in ${achievement.location}` : ""}`} width={1080} height={1920} className="h-full w-full object-contain" />
           : <div role="status" className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center text-sm">{error ? <><p>{error}</p><button type="button" onClick={() => setAttempt(value => value + 1)} className="min-h-11 rounded-xl bg-white/10 px-4">Try again</button></> : <><LoaderCircle className="animate-spin" /> Creating your seal...</>}</div>}
       </div>
       <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 text-sm font-bold"><ImagePlus size={17} /> {photo ? "Change background photo" : "Add a background photo"}

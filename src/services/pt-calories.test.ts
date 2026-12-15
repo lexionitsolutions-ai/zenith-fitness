@@ -1,4 +1,4 @@
-﻿import { it, expect, vi, afterEach } from "vitest";
+import { it, expect, vi, afterEach } from "vitest";
 import { localMeal, estimate } from "./pt-calories";
 import { status, today } from "../app/diet-logging/dates";
 afterEach(() => {
@@ -29,4 +29,12 @@ it("uses IST and distinguishes empty and incomplete days", () => {
   expect(status(100, 100, false)).toBe("Within target");
   expect(status(90, 100, true)).toBe("In progress");
   expect(status(101, 100, true)).toBe("Over target");
+});
+
+it("resolves mixed meal rows with watti, bowl, grams and counts locally", async () => {
+  const network = vi.fn();
+  vi.stubGlobal("fetch", network);
+  const meal = await estimate("1 watti dal, 1 bowl Rice, 100 grams rice, 1 chapati", [], new Date("1990-01-01"));
+  expect(meal?.map(item => item.kcal)).toEqual([158, 260, 130, 105]);
+  expect(network).not.toHaveBeenCalled();
 });

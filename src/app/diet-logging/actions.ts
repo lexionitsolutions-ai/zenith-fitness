@@ -71,8 +71,8 @@ export async function save(_: string, f: FormData) {
         if (op !== "meal" || f.get("day") !== day)
           return "Refresh to log today's meals.";
         const description = String(f.get("description") || "").trim();
-        if (!description || description.length > 500)
-          return "Enter up to 500 characters.";
+        if (!description || description.length > 12000)
+          return "Enter a meal up to 12,000 characters.";
         const plan = await db.ptPlan.findUniqueOrThrow({
           where,
           select: { member: { select: { birthDate: true } } },

@@ -310,7 +310,7 @@ export function parsePortion(part: string) {
   const rest = part.slice(match?.[0].length || 0).trimStart();
   const first = rest.split(/\s/)[0].toLowerCase();
   const token = first === "glasses" ? "glass" : first.replace(/(?<!s)s$/, "");
-  const unit = Object.hasOwn(units, token) ? token : "";
+  const unit = token === "watti" ? "wati" : Object.hasOwn(units, token) ? token : "";
   const food = unit ? rest.replace(/^\S+\s*(?:of\s+)?/i, "") : rest;
   return {
     amount,

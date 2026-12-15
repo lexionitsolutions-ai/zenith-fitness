@@ -1,4 +1,3 @@
-import { FoodCredits } from "@/components/diet/food-credits";
 import { available } from "@/services/pt-gemini";
 import { FoodInput } from "./food-input";
 import { customFoods } from "@/services/pt-custom";
@@ -204,19 +203,11 @@ export async function Diet({
         <section className={card}>
           <b>Meal {selected.length + 1}</b>
           <p className="text-sm text-white/70">
-            Include a quantity for each food. Your trainer can see saved meals.{" "}
+            Add one food per row. Household portions are approximate. Your trainer can see saved meals.{" "}
             {available(p.member.birthDate) &&
               "Only unknown food names go to Google Gemini for estimates. Google may review these names. Enter foods only, without personal details."}
           </p>
           {editor()}
-          <FoodCredits />
-          <details className="text-sm">
-            <summary>Food suggestions &amp; portions</summary>Type a quantity
-            and two letters, then select a food. Separate foods with commas.
-            Household portions are approximate. For precision, use grams or ml.
-            USDA FoodData Central (SR Legacy) entries default to 100 g unless
-            you specify a quantity and unit.
-          </details>
         </section>
       )}
       <section className={card}>
