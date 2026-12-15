@@ -13,6 +13,7 @@ public class ZenithStepsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getState", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveDietPdf", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareStory", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveStory", returnType: CAPPluginReturnPromise)
     ]
@@ -103,6 +104,25 @@ public class ZenithStepsPlugin: CAPPlugin, CAPBridgedPlugin {
               let data = Data(base64Encoded: base64),
               data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]), UIImage(data: data) != nil else { return nil }
         return data
+    }
+
+    @objc func saveDietPdf(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let encoded = call.getString("base64"), encoded.utf8.count <= 16000000, let data = Data(base64Encoded: encoded), data.starts(with: Data("%PDF-".utf8)), let presenter = self.bridge?.viewController else { call.reject("Couldn't prepare the PDF."); return }
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("Zenith-Diet-Plan-\(UUID().uuidString).pdf")
+            do { try data.write(to: file, options: .atomic) }
+            catch { call.reject("Couldn't prepare the PDF."); return }
+            let share = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            share.popoverPresentationController?.sourceView = presenter.view
+            share.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+            share.popoverPresentationController?.permittedArrowDirections = []
+            share.completionWithItemsHandler = { _, completed, _, error in
+                try? FileManager.default.removeItem(at: file)
+                if error != nil { call.reject("Couldn't share the PDF. Try saving it first.") }
+                else { call.resolve(["cancelled": !completed]) }
+            }
+            presenter.present(share, animated: true)
+        }
     }
 
     @objc func shareStory(_ call: CAPPluginCall) {

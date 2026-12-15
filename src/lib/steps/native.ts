@@ -15,6 +15,7 @@ export const ZenithSteps = registerPlugin<{
   getState(): Promise<NativeStepState>;
   start(options: { memberId: string; requestPermission: boolean }): Promise<NativeStepState>;
   stop(): Promise<void>;
+  saveDietPdf(options: { base64: string }): Promise<void>;
   shareStory(options: { base64: string }): Promise<void>;
   saveStory(options: { base64: string }): Promise<void>;
 }>("ZenithSteps");

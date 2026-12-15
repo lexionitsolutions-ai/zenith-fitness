@@ -1,0 +1,112 @@
+"use server";
+import { prisma as db } from "@/lib/database/prisma";
+import { requireActiveRole } from "@/lib/auth/authorize";
+import { customFoods } from "@/services/pt-custom";
+import { estimate } from "@/services/pt-calories";
+import { today } from "./dates";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+export async function save(_: string, f: FormData) {
+  const actor = await requireActiveRole(["STAFF", "MEMBER"]);
+  const day = today(),
+    op = f.get("op"),
+    planId = String(f.get("planId"));
+  try {
+    if (actor.role === "STAFF") {
+      const trainerId = actor.userId;
+      const where = { id: planId, trainerId, endedAt: null };
+      if (op === "remove") {
+        await db.ptPlan.update({ where, data: { endedAt: new Date() } });
+      } else {
+        const target = z
+          .object({
+            goal: z.enum(["Weight Loss", "Muscle Gain"]),
+            kcal: z.coerce.number().int().positive().max(20000),
+          })
+          .safeParse(Object.fromEntries(f));
+        if (!target.success)
+          return "Select a goal and enter a positive whole calorie target.";
+        if (op === "assign") {
+          const admissionId = String(f.get("admissionId"));
+          if (!/^(?:[A-Z]+-)?(?:\d{8}-)?\d{1,15}$/i.test(admissionId))
+            return "Check member ID.";
+          const member = await db.member.findUniqueOrThrow({
+            where: { admissionId, id: String(f.get("memberId")) },
+            select: { id: true },
+          });
+          await db.ptPlan.create({
+            data: {
+              trainerId,
+              memberId: member.id,
+              started: day,
+              targets: { create: { day, ...target.data } },
+            },
+          });
+        } else if (op === "update") {
+          await db.ptPlan.update({
+            where,
+            data: {
+              targets: {
+                upsert: {
+                  where: { planId_day: { planId, day } },
+                  create: { day, ...target.data },
+                  update: target.data,
+                },
+              },
+            },
+          });
+        } else return "Invalid action.";
+      }
+    } else {
+      if (!actor.memberId) return "Member access required.";
+      const where = { id: planId, memberId: actor.memberId, endedAt: null };
+      const id = String(f.get("mealId"));
+      if (op === "delete") {
+        await db.ptPlan.update({
+          where,
+          data: { meals: { delete: { id, day } } },
+        });
+      } else {
+        if (op !== "meal" || f.get("day") !== day)
+          return "Refresh to log today's meals.";
+        const description = String(f.get("description") || "").trim();
+        if (!description || description.length > 500)
+          return "Enter up to 500 characters.";
+        const plan = await db.ptPlan.findUniqueOrThrow({
+          where,
+          select: { member: { select: { birthDate: true } } },
+        });
+        const items = await estimate(
+          description,
+          await customFoods(description),
+          plan?.member.birthDate,
+        );
+        if (!items)
+          return "Could not estimate every item. Use quantities like 2 roti, 1 wati dal, 100 g rice. Choose a suggested food for each item.";
+        const data = {
+          description,
+          kcal: items.reduce((s, i) => s + i.kcal, 0),
+          breakdown: items
+            .map((i) => i.food + " · " + i.kcal + " kcal")
+            .join("\n"),
+        };
+        await db.ptPlan.update({
+          where,
+          data: {
+            meals: f.has("mealId")
+              ? { update: { where: { id, day }, data } }
+              : { create: { ...data, day } },
+          },
+        });
+      }
+    }
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002")
+      return "This member already has a trainer.";
+    return "Unable to save. Check your connection and refresh before retrying.";
+  }
+  revalidatePath("/diet-logging");
+  revalidatePath("/staff/pt-diet");
+  return "Saved";
+}

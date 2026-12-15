@@ -154,6 +154,8 @@ enum NotificationDeliveryStatus {
 }
 
 model Member {
+  dietConsultations DietConsultation[]
+  ptPlans PtPlan[]
   id                   String             @id @default(uuid()) @db.Uuid
   managementMemberId   String?            @unique @db.Uuid
   admissionId          String             @unique
@@ -185,6 +187,7 @@ model Member {
 }
 
 model User {
+  ptPlans PtPlan[]
   id                       String             @id @default(uuid()) @db.Uuid
   sessionAliases           AppSessionAlias[]
   loginAliases             AppLoginAlias[]
@@ -750,4 +753,61 @@ model MemberExerciseProgress {
   @@unique([memberWorkoutAssignmentId, workoutPlanExerciseId])
   @@index([memberWorkoutAssignmentId, completed])
   @@index([workoutPlanExerciseId])
+}
+
+model PtPlan {
+  id String @id @default(uuid()) @db.Uuid
+  trainerId String @db.Uuid
+  memberId String @db.Uuid
+  trainer User @relation(fields:[trainerId], references:[id], onDelete:Cascade)
+  member Member @relation(fields:[memberId], references:[id], onDelete:Cascade)
+  started String
+  endedAt DateTime?
+  targets PtTarget[]
+  meals PtMeal[]
+  @@index([trainerId, endedAt])
+  @@index([memberId, endedAt])
+}
+
+model PtTarget {
+  planId String @db.Uuid
+  plan PtPlan @relation(fields:[planId], references:[id], onDelete:Cascade)
+  day String
+  goal String
+  kcal Int
+  @@id([planId,day])
+}
+
+model PtMeal {
+  id String @id @default(uuid()) @db.Uuid
+  planId String @db.Uuid
+  plan PtPlan @relation(fields:[planId], references:[id], onDelete:Cascade)
+  day String
+  description String
+  kcal Int
+  breakdown String
+  createdAt DateTime @default(now())
+  @@index([planId,day])
+}
+
+model PtFood {
+  catalog Json?
+  name String @id
+  kcal Float
+  serving Float
+  liquid Boolean @default(false)
+  aliases String[]
+  source String
+}
+
+model DietConsultation {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  memberId String @db.Uuid
+  member Member @relation(fields:[memberId], references:[id], onDelete:Cascade)
+  answers Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  plan String?
+  sentAt DateTime? @db.Timestamptz(3)
+  sentBy String? @db.Uuid
+  @@index([memberId,sentAt])
 }

@@ -15,7 +15,7 @@ import {
   Database,
   Users,
   UserRoundCog,
-  Dumbbell,
+  Apple, Dumbbell,
   Gift,
 } from "lucide-react";
 
@@ -33,6 +33,8 @@ export function RoleBottomNav({ role }: { role: "ADMIN" | "STAFF" }) {
           { href: "/admin/memberships", label: "Approvals", icon: ScrollText },
           { href: "/admin/schedule", label: "Schedule", icon: CalendarDays },
           { href: "/admin/notifications", label: "Notify", icon: Bell },
+          { href: "/admin/diet-plan", label: "Diet Plan", icon: ScrollText },
+          { href: "/admin/foods", label: "Foods", icon: Apple },
           { href: "/admin/staff", label: "Staff", icon: Users },
           { href: "/workout", label: "Workouts", icon: Dumbbell },
           { href: "/staff/points", label: "Adjust", icon: SlidersHorizontal },
@@ -42,7 +44,7 @@ export function RoleBottomNav({ role }: { role: "ADMIN" | "STAFF" }) {
           { href: "/staff/members", label: "Members", icon: UserRoundCog },
           { href: "/staff/progress", label: "Progress", icon: TrendingUp },
           { href: "/staff/points", label: "Points", icon: SlidersHorizontal },
-          { href: "/workout", label: "Workouts", icon: Dumbbell },
+          { href: "/staff/pt-diet", label: "PT Diet Follow Up", icon: Apple },
         ];
 
   async function logout() {

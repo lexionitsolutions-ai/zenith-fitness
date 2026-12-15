@@ -1,43 +1,60 @@
-import { ZenithLogo } from "@/components/brand/zenith-logo";
+﻿import { ZenithLogo } from "@/components/brand/zenith-logo";
 import { DietConsultationForm } from "@/components/diet/diet-consultation-form";
+import { PlanCard } from "@/components/diet/plan-card";
 import { MemberBottomNav } from "@/components/layout/member-bottom-nav";
 import { getSession } from "@/lib/auth/session";
-import { prisma } from "@/lib/database/prisma";
 import { redirect } from "next/navigation";
-import { calculateMembershipStatus } from "@/lib/utils/status";
-import { authoritativeMemberships } from "@/lib/utils/management-memberships";
+import { consultationProfile, memberPlan } from "@/services/diet-request";
+import { parsePlan } from "@/lib/diet-plan";
+import { Diet } from "../diet-logging/view";
 
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ day?: string }>;
+}) {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session || session.role !== "MEMBER") redirect("/login");
   if (!session.memberId) redirect("/membership");
-
-  const profile = await prisma.member.findUnique({ where: { id: session.memberId }, include: { memberships: true } });
-  const active = profile ? authoritativeMemberships(profile).filter(m => calculateMembershipStatus(m.startDate, m.endDate) === "ACTIVE") : [];
-  const dietEligible = active.length > 0;
-  if (!dietEligible) return <><main className="mx-auto min-h-dvh max-w-3xl px-5 pb-32 pt-[calc(2rem+env(safe-area-inset-top))]"><h1 className="text-3xl font-black">No Active Plan</h1><p className="mt-4 text-white/60">A free diet plan is included with every approved active membership, including the 1-month plan.</p><a href="/membership" className="mt-6 inline-block rounded-xl bg-zenith-400 px-5 py-3 font-bold text-black">View memberships</a></main><MemberBottomNav active="diet"/></>;
-
-  const member = profile;
-
-  if (!member) redirect("/api/auth/logout?next=/login");
-
+  const [profile, record, { day }] = await Promise.all([
+    consultationProfile(session.memberId),
+    memberPlan(session.memberId),
+    searchParams,
+  ]);
+  if (!profile) redirect("/membership");
+  const { member, eligible, pt } = profile;
   return (
     <>
       <div className="app-topbar border-b border-white/10">
-        <div className="safe-x mx-auto flex max-w-5xl items-center px-4 py-3 sm:px-8">
+        <div className="safe-x mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
           <ZenithLogo compact />
+          <span className="text-sm font-bold text-amber-200">Diet / PT</span>
         </div>
       </div>
-      <main className="safe-bottom native-scroll mx-auto min-h-dvh max-w-5xl px-4 pb-32 pt-6 sm:px-8">
-        <header>
-          <p className="text-sm font-bold uppercase tracking-widest text-zenith-400">Members</p>
-          <h1 className="mt-1 text-3xl font-black">Diet Consultation</h1>
-          <p className="mt-2 max-w-2xl text-sm text-white/55">
-            Share your routine, food preferences, and health notes so Zenith Fitness can prepare your diet plan.
-          </p>
-        </header>
-        <div className="mt-6">
+      <main className="safe-bottom native-scroll mx-auto min-h-dvh max-w-3xl space-y-7 px-4 pt-5">
+        {pt && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h1 className="text-2xl font-black">Diet Logging</h1>
+              {record.plan && (
+                <a className="text-sm text-amber-200" href="#my-plan">
+                  My plan ↓
+                </a>
+              )}
+            </div>
+            <Diet where={{ memberId: session.memberId }} day={day} />
+          </section>
+        )}
+        {record.plan && (
+          <div className="scroll-mt-24" id="my-plan">
+            <PlanCard plan={parsePlan(record.plan)} />
+          </div>
+        )}
+        <section className="space-y-4">
+          <h2 className="text-2xl font-bold">Consultations</h2>
           <DietConsultationForm
+            pending={record.pending}
+            eligible={eligible}
             prefill={{
               fullName: member.fullName,
               mobileNumber: member.mobileNumber,
@@ -45,9 +62,11 @@ export default async function Page() {
               medicalHistory: member.medicalHistory,
             }}
           />
-        </div>
+        </section>
       </main>
-      <MemberBottomNav active="diet" />
+      <MemberBottomNav active={pt ? "logging" : "diet"} />
     </>
   );
 }
+
+export const dynamic = "force-dynamic";

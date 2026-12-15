@@ -83,6 +83,37 @@ public class ZenithStepsPlugin extends Plugin {
         if (data.length < 8 || data[0] != (byte) 137 || data[1] != 80 || data[2] != 78 || data[3] != 71) throw new Exception("PNG image required");
         return data;
     }
+    @PluginMethod public void saveDietPdf(PluginCall call) {
+        Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/pdf")
+            .putExtra(Intent.EXTRA_TITLE, "Zenith-Diet-Plan.pdf");
+        startActivityForResult(call, picker, "writeDietPdf");
+    }
+
+    @com.getcapacitor.annotation.ActivityCallback
+    private void writeDietPdf(PluginCall call, androidx.activity.result.ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != android.app.Activity.RESULT_OK || result.getData() == null) {
+            call.resolve();
+            return;
+        }
+        try {
+            String encoded = call.getString("base64", "");
+            if (encoded.length() > 16000000) throw new Exception("PDF too large");
+            byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
+            if (bytes.length < 5 || !new String(bytes, 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-"))
+                throw new Exception("Invalid document");
+            Uri target = result.getData().getData();
+            if (target == null) throw new Exception("No location selected");
+            try (OutputStream out = getContext().getContentResolver().openOutputStream(target, "wt")) {
+                if (out == null) throw new Exception("No storage available");
+                out.write(bytes);
+            }
+            call.resolve();
+        } catch (Exception error) { call.reject("Unable to save the PDF."); }
+    }
+
     @PluginMethod public void shareStory(PluginCall call) {
         try {
             File directory = new File(getContext().getCacheDir(), "zenith-stories");
