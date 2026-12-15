@@ -58,6 +58,20 @@ describe("automatic daily step rewards", () => {
     expect(db.pointTransaction.findMany.mock.calls.at(-1)![0].where.transactionType.in).toContain("STEP_ACTIVITY");
   });
 
+  it("blocks scans during vacation and allows a fresh scan after switching off", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(sunday);
+    try {
+      db.memberVacation.findFirst.mockResolvedValueOnce({ id: "vacation" });
+      await expect(awardDailyVisit("qr", "staff")).rejects.toMatchObject({ code: "VACATION_ACTIVE" });
+      expect(db.memberVacation.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+        where: { memberId, endedAt: null },
+      }));
+      expect(ledger).toHaveLength(0);
+      await setVacation(memberId, false, "", sunday);
+      expect((await awardDailyVisit("qr", "staff")).transaction?.points).toBe(5);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("gives four scan points after 8,000 steps and prevents later milestones adding more", async () => {
     vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(sunday);
     try {

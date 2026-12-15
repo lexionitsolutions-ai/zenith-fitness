@@ -94,6 +94,10 @@ export async function awardDailyVisit(qrToken: string, staffUserId: string) {
   const date = indiaBusinessDate();
   const key = `daily:${member.id}:${date.toISOString().slice(0, 10)}`;
   return activityTransaction(async tx => {
+    const vacation = await tx.memberVacation.findFirst({
+      where: { memberId: member.id, endedAt: null }, select: { id: true },
+    });
+    if (vacation) throw new AppError("VACATION_ACTIVE", "Turn off Vacation Mode in Daily steps before scanning for points.", 409);
     const existing = await tx.pointTransaction.findUnique({ where: { referenceKey: key } });
     if (existing) return { member: { admissionId: member.admissionId, name: member.fullName }, transaction: null, alreadyAwarded: true };
     const points = await activityAllowance(tx, member.id, date, DAILY_VISIT_POINTS);

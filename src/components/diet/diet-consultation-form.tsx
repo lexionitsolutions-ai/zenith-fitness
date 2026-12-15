@@ -1,7 +1,7 @@
 "use client";
 
 import { requestDiet } from "@/app/diet-consultation/actions";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Apple,
@@ -226,6 +226,13 @@ export function DietConsultationForm({
   const [status, setStatus] = useState<
     "idle" | "loading" | "success" | "error"
   >("idle");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [submittedName, setSubmittedName] = useState<string>();
+  const whatsapp = "https://wa.me/" + ZENITH_WHATSAPP_NUMBER + "?text=" +
+    encodeURIComponent(`Hi Zenith Fitness, I am ${submittedName || prefill.fullName}. I have submitted my diet form. Please send me my diet plan when ready.`);
+  useEffect(() => {
+    if (submittedName) dialog.current?.showModal();
+  }, [submittedName]);
   const [message, setMessage] = useState("");
   const defaultMedical = useMemo(() => {
     const value = prefill.medicalHistory?.trim();
@@ -241,9 +248,22 @@ export function DietConsultationForm({
       ),
     ).map((item) => item.value);
 
-    if (checkedMedical.length === 0) {
+    let first: HTMLElement | undefined;
+    for (const field of form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+      "input, select, textarea",
+    )) {
+      const medical = field.name === "medicalHistory";
+      const target = medical ? field.closest("fieldset")! : field;
+      if (medical ? !checkedMedical.length : !field.validity.valid || (field.required && !field.value.trim())) {
+        target.setAttribute("aria-invalid", "true");
+        first ??= field;
+      } else target.removeAttribute("aria-invalid");
+    }
+    if (first) {
+      first.focus({ preventScroll: true });
+      first.scrollIntoView({ block: "center", behavior: "smooth" });
       setStatus("error");
-      setMessage("Please select at least one medical history option.");
+      setMessage(checkedMedical.length ? "Complete the fields highlighted in red." : "Complete the highlighted fields and select at least one medical history option.");
       return;
     }
 
@@ -264,6 +284,7 @@ export function DietConsultationForm({
       setChoice(null);
       setStatus("success");
       if (!saved.created) return;
+      setSubmittedName(String(data.get("fullName")).trim());
       // Preserve the existing consultation export without making delivery depend on it.
       void fetch(GOOGLE_APPS_SCRIPT_URL, {
         method: "POST",
@@ -413,10 +434,17 @@ export function DietConsultationForm({
             </p>
             <a
               className="mt-3 block text-amber-200"
-              href={"https://wa.me/" + ZENITH_WHATSAPP_NUMBER}
+              href={whatsapp}
             >
               Contact Zenith on WhatsApp
             </a>
+            <dialog ref={dialog} aria-labelledby="diet-saved" className="m-auto w-[90%] max-w-sm rounded-2xl bg-[#10251e] p-6 text-white backdrop:bg-black/70">
+              <h2 id="diet-saved" className="text-xl font-bold">Diet request received</h2>
+              <p className="my-4 text-sm">Notify Zenith Fitness on WhatsApp? Tap Send in WhatsApp to finish.</p>
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => dialog.current?.close()}
+                className="block rounded-xl bg-zenith-400 p-3 text-center font-bold text-black">Send on WhatsApp</a>
+              <button type="button" onClick={() => dialog.current?.close()} className="mt-2 min-h-11 w-full">Not now</button>
+            </dialog>
           </div>
         ) : !eligible ? (
           <a className="block rounded-2xl bg-white/5 p-5" href="/membership">
@@ -449,7 +477,15 @@ export function DietConsultationForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <form noValidate onSubmit={submit}
+      onChange={event => {
+        const field = event.target;
+        if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement)) return;
+        if (field.name === "medicalHistory") {
+          if (field instanceof HTMLInputElement && field.checked) field.closest("fieldset")?.removeAttribute("aria-invalid");
+        } else if (field.value.trim() && field.validity.valid) field.removeAttribute("aria-invalid");
+      }}
+      className="space-y-5 [&_[aria-invalid=true]]:!border-red-400 [&_[aria-invalid=true]]:!ring-2 [&_[aria-invalid=true]]:!ring-red-400">
       <button
         type="button"
         onClick={() => setChoice(null)}

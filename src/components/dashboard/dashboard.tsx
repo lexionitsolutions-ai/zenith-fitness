@@ -122,7 +122,7 @@ export function Dashboard({ data }: { data: Data }) {
         <ZeeStreakCard memberName={data.member.name} currentStreak={data.currentStreak} streakExpiresAt={data.streakExpiresAt} streakExpiresSoon={data.streakExpiresSoon} streakBusinessDate={data.streakBusinessDate} />
       </section>
 
-      <section className="mt-7">
+      <section className="mt-3">
         <StepCounterCard memberName={data.member.name} />
       </section>
 

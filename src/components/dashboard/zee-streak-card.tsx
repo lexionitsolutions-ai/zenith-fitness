@@ -140,33 +140,26 @@ export function ZeeStreakCard(props: ZeeStreakProps) {
   const openGallery = (button: HTMLButtonElement) => { opener.current = button; setGalleryOpen(true); };
   const closeGallery = () => { setGalleryOpen(false); requestAnimationFrame(() => opener.current?.focus()); };
 
-  return <article className="zee-card relative min-w-0 overflow-hidden rounded-3xl border border-amber-300/25 bg-gradient-to-br from-amber-300/[.09] via-amber-300/[.04] to-emerald-950/30 p-5 sm:p-6">
-    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-amber-200"><Flame size={14} /> Daily streak</div>
-    <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(100px,42%)] items-center gap-2">
-      <div className="min-w-0 py-3">
-        <h2 className="text-3xl font-black tracking-tight">{progress.days} <span className="text-xl">day{progress.days === 1 ? "" : "s"}</span></h2>
-        <p className="mt-2 text-base font-black text-amber-100">{expiresSoon ? "⏳" : award.emoji} {award.label}</p>
-        <p className="mt-2 text-xs leading-relaxed text-white/60">Scan daily to keep your streak alive.</p>
-      </div>
+  return <article className="zee-card relative min-w-0 overflow-hidden rounded-3xl border border-amber-300/25 bg-gradient-to-br from-amber-300/[.09] via-amber-300/[.04] to-emerald-950/30 self-start p-3 sm:p-4">
+    <div className="flex items-center gap-3">
       <button type="button" onClick={event => openGallery(event.currentTarget)} aria-label="Meet Zee and explore her evolution"
-        className="relative h-40 min-w-0 rounded-2xl transition-transform duration-300 hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none sm:h-44">
-        <span aria-hidden="true" className="absolute inset-3 rounded-full bg-amber-200/10 blur-2xl" />
-        <span className="relative block h-full"><ZeeImage key={progress.stage.image} stage={progress.stage} /></span>
+        className="relative h-16 w-14 shrink-0">
+        <ZeeImage key={progress.stage.image} stage={progress.stage} />
+      </button>
+      <div className="min-w-0 flex-1">
+        <h2 className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-amber-200"><Flame size={14} /> Daily streak</h2>
+        <p className="text-xl font-black">{progress.days} day{progress.days === 1 ? "" : "s"}</p>
+        <p className="text-xs text-amber-100">{award.emoji} {award.label}</p>
+      </div>
+      <button type="button" aria-label="Flex your streak on Instagram" onClick={event => { opener.current = event.currentTarget; setStoryOpen(true); }}
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-pink-300/25 bg-pink-400/10 text-pink-300">
+        <Instagram size={23} />
       </button>
     </div>
-    <div className="relative mt-2 rounded-2xl border border-amber-200/10 bg-black/20 px-4 py-3">
-      <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.2em] text-amber-200/75"><Sparkles size={12} /> Zee says</p>
-      <p className="mt-2 text-sm font-medium leading-relaxed text-amber-50" aria-live="polite">“{quote}”</p>
-    </div>
-    {expiresSoon && <p role="status" className="mt-3 rounded-xl bg-amber-300/10 px-3 py-2 text-xs font-bold leading-relaxed text-amber-200">Your streak expires soon. Have staff scan your visit before it ends.</p>}
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-      <p className="text-xs leading-relaxed text-white/55">{progress.next ? <><b className="text-amber-100">{progress.remaining} more day{progress.remaining === 1 ? "" : "s"}</b> to Zee’s next look</> : <><b className="text-amber-100">Legendary Zee unlocked.</b> Keep showing up!</>}</p>
-      <button type="button" onClick={event => openGallery(event.currentTarget)} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-amber-200">Zee’s evolution <ChevronRight size={15} /></button>
-    </div>
-    <button type="button" onClick={event => { opener.current = event.currentTarget; setStoryOpen(true); }}
-      className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-pink-300/25 bg-gradient-to-r from-fuchsia-500/15 via-pink-500/15 to-orange-400/15 px-4 py-3 text-sm font-bold text-pink-100 transition-colors hover:border-pink-300/50 hover:bg-pink-400/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-300">
-      <Instagram size={18} className="shrink-0 text-pink-300" /> Flex your streak on Instagram
-    </button>
+    {expiresSoon && <p role="status" className="mt-2 text-xs font-bold text-amber-200">Your streak expires soon. Record an eligible visit or step goal today.</p>}
+    <p className="mt-2 border-t border-amber-200/15 pt-2 text-xs leading-relaxed text-amber-50" aria-live="polite">
+      <Sparkles className="inline text-amber-200" size={13} /> <b>Zee says</b> “{quote}”
+    </p>
     {galleryOpen && <ZeeGallery streak={progress.days} onClose={closeGallery} />}
     {storyOpen && <StreakStoryDialog name={props.memberName} streak={progress.days} businessDate={businessDate}
       onClose={() => { setStoryOpen(false); requestAnimationFrame(() => opener.current?.focus()); }} />}
