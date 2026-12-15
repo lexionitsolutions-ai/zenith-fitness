@@ -90,28 +90,28 @@ export function StepCounterCard({ memberName }: { memberName: string }) {
 
   const steps = Math.max(data?.steps ?? 0, sensor?.businessDate === data?.businessDate ? sensor?.steps ?? 0 : 0);
   const next = STEP_MILESTONES.find(value => value > steps);
-  return <article className="min-w-0 rounded-3xl border border-zenith-400/25 bg-gradient-to-br from-emerald-900/40 to-[#0a1811] p-3 sm:p-4">
-    <header className="flex items-center gap-2">
+  return <article className="flex min-w-0 flex-col justify-between rounded-3xl border border-zenith-400/25 bg-gradient-to-br from-[#10382d] via-[#10271f] to-[#091813] p-6 shadow-glow">
+    <header className="flex items-start gap-2">
       <button type="button" aria-expanded={expanded} aria-controls="step-rules" onClick={() => setExpanded(value => !value)}
-        className="flex min-h-11 flex-1 items-center justify-between gap-2 text-left">
-        <span><span className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-zenith-300"><Footprints size={15} /> Daily steps</span>
-          <strong className="text-xl tabular-nums">{data ? steps.toLocaleString("en-IN") : "--"}</strong></span>
-        <span className="ml-auto text-right text-xs text-amber-200">{data?.stepPoints ?? 0} step pts<br />{data?.activityPoints ?? 0}/5 daily pts</span>
+        className="flex min-w-0 flex-1 items-center justify-between gap-1 text-left">
+        <span><span className="flex items-center gap-1 whitespace-nowrap text-xs font-bold uppercase tracking-widest text-zenith-300 max-[360px]:tracking-normal"><Footprints size={15} /> Daily steps</span>
+          <strong className="mt-2 block text-3xl font-black tabular-nums">{data ? steps.toLocaleString("en-IN") : "--"}</strong></span>
+        <span className="ml-auto whitespace-nowrap text-right text-xs leading-5 text-amber-100 max-[360px]:text-[11px]">{data?.stepPoints ?? 0} step pt{data?.stepPoints === 1 ? "" : "s"}<br />{data?.activityPoints ?? 0}/5 daily pts</span>
         <ChevronDown size={19} className={expanded ? "rotate-180" : ""} />
       </button>
       <button type="button" aria-label="Share today's steps on Instagram" disabled={!data || !steps}
         onClick={() => data && setAchievement({ name: memberName, steps, points: data.activityPoints, businessDate: data.businessDate, location: data.location, protectedStreak: data.streakPreserved })}
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-pink-300/25 bg-pink-400/10 text-pink-300 disabled:opacity-50">
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-pink-300/25 bg-gradient-to-tr from-orange-400/15 to-fuchsia-400/15 text-pink-200 disabled:opacity-50">
         <Instagram size={23} />
       </button>
     </header>
-    <div role="progressbar" aria-label="Steps towards 15,555" aria-valuenow={Math.min(steps, 15555)} aria-valuemin={0} aria-valuemax={15555} className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/30"><div className="h-full rounded-full bg-zenith-400 transition-all" style={{ width: `${Math.min(100, steps / 15555 * 100)}%` }} /></div>
-    <ol className="mt-2 grid grid-cols-5 gap-1 text-center">{STEP_MILESTONES.map((threshold, index) => <li key={threshold} className={`rounded-lg py-1 ${steps >= threshold ? "bg-zenith-400/15 text-zenith-200" : "bg-white/5 text-white/70"}`}><p className="text-[10px] sm:text-xs">{threshold.toLocaleString("en-IN")}</p><p className="mt-1 text-xs font-bold">{index + 1} pt{index ? "s" : ""}</p></li>)}</ol>
-    <div className="mt-2 border-t border-white/10 pt-2"><div className="flex items-center justify-between gap-4"><div><h3 className="flex items-center gap-2 font-bold"><Plane size={18} /> Vacation mode</h3><p className="text-xs text-white/65">{data?.vacation.active ? `On · ${data.vacation.location} · Scan points paused` : vacationOpen ? "Save your destination to activate." : "Off · Scan points enabled"}</p></div>
+    <div role="progressbar" aria-label="Steps towards 15,555" aria-valuenow={Math.min(steps, 15555)} aria-valuemin={0} aria-valuemax={15555} className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-200 transition-all" style={{ width: `${Math.min(100, steps / 15555 * 100)}%` }} /></div>
+    <ol className="mt-2 grid grid-cols-5 gap-1 text-center">{STEP_MILESTONES.map((threshold, index) => <li key={threshold} className={`rounded-lg py-1.5 ${steps >= threshold ? "bg-zenith-400/15 text-zenith-200" : "bg-white/5 text-white/70"}`}><p className="text-[11px] sm:text-xs">{threshold.toLocaleString("en-IN")}</p><p className="mt-0.5 text-xs font-bold">{index + 1} pt{index ? "s" : ""}</p></li>)}</ol>
+    <div className="mt-3 border-t border-white/15 pt-3"><div className="flex items-center justify-between gap-4"><div><h3 className="flex items-center gap-2 font-bold"><Plane size={18} /> Vacation mode</h3><p className="text-xs text-white/65">{data?.vacation.active ? `On · ${data.vacation.location} · Scan points paused` : vacationOpen ? "Save your destination to activate." : "Off · Scan points enabled"}</p></div>
       <button type="button" role="switch" aria-checked={Boolean(data?.vacation.active)} aria-label="Vacation mode" disabled={!data || busy} onClick={() => {
         if (data?.vacation.active) void vacation(false); else setVacationOpen(value => !value);
       }} className={`flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-colors disabled:opacity-40 ${data?.vacation.active ? "bg-zenith-400" : "bg-white/20"}`}><span className={`h-6 w-6 rounded-full bg-white shadow transition-transform ${data?.vacation.active ? "translate-x-6" : ""}`} /></button></div>
-      <p className="mt-2 text-xs font-bold leading-snug text-amber-200">Only switch on Vacation Mode when you’re out of station or won’t visit the gym.</p>
+      <p className="mt-2 text-xs font-semibold leading-snug text-amber-200">Only switch on Vacation Mode when you’re out of station or won’t visit the gym.</p>
       {vacationOpen && <form onSubmit={event => { event.preventDefault(); void vacation(true); }} className="mt-4"><label htmlFor="vacation-destination" className="flex items-center gap-2 text-xs font-bold"><MapPin size={15} /> Where are you travelling?</label><input id="vacation-destination" required maxLength={100} autoFocus value={destination} onChange={event => setDestination(event.target.value)} placeholder="For example, Goa" className="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-black/25 px-4 text-sm" /><button type="submit" disabled={busy || !destination.trim()} className="mt-3 min-h-11 w-full rounded-xl bg-zenith-400 px-4 text-sm font-bold text-black disabled:opacity-40">{busy ? "Saving..." : "Start vacation mode"}</button></form>}
       {data?.location && !data.vacation.active && <p className="mt-3 text-xs text-white/50">Today's vacation activity: {data.location}. Vacation mode is now off.</p>}
     </div>

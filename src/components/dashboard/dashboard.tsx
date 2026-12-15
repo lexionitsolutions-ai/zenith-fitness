@@ -96,7 +96,7 @@ export function Dashboard({ data }: { data: Data }) {
         </button>
       </header>
 
-      <section className="mt-8">
+      <section aria-label="Membership and daily activity" className="mt-8 grid auto-rows-fr gap-4 lg:grid-cols-3 max-[360px]:[&>article]:p-4 [&>article]:min-h-[17.5rem] [&:has([aria-expanded=true])]:auto-rows-auto [&:has(form)]:auto-rows-auto [&:has([role=alert])]:auto-rows-auto lg:[&:has([aria-expanded=true])]:items-start lg:[&:has(form)]:items-start">
         <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-zenith-500 to-emerald-800 p-6 shadow-glow">
           <Dumbbell className="absolute right-5 top-5 text-white/25" size={48} />
           <p className="text-xs font-bold uppercase tracking-widest text-white/70">{membership?.status ?? "No Active Plan"}</p>
@@ -118,10 +118,6 @@ export function Dashboard({ data }: { data: Data }) {
             </p>
           )}
         </article>
-
-      </section>
-
-      <section className="mt-3 grid auto-rows-fr gap-3 md:grid-cols-2 [&:has([aria-expanded=true])]:auto-rows-auto [&:has(form)]:auto-rows-auto [&:has([role=alert])]:auto-rows-auto">
         <ZeeStreakCard memberName={data.member.name} currentStreak={data.currentStreak} streakExpiresAt={data.streakExpiresAt} streakExpiresSoon={data.streakExpiresSoon} streakBusinessDate={data.streakBusinessDate} />
         <StepCounterCard memberName={data.member.name} />
       </section>

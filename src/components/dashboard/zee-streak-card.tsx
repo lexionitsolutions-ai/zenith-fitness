@@ -140,24 +140,38 @@ export function ZeeStreakCard(props: ZeeStreakProps) {
   const openGallery = (button: HTMLButtonElement) => { opener.current = button; setGalleryOpen(true); };
   const closeGallery = () => { setGalleryOpen(false); requestAnimationFrame(() => opener.current?.focus()); };
 
-  return <article className="zee-card relative min-w-0 overflow-hidden rounded-3xl border border-amber-300/25 bg-gradient-to-br from-amber-300/[.09] via-amber-300/[.04] to-emerald-950/30 flex flex-col justify-between p-3 sm:p-4">
-    <div className="flex items-center gap-3">
-      <button type="button" onClick={event => openGallery(event.currentTarget)} aria-label="Meet Zee and explore her evolution"
-        className="relative h-24 w-20 shrink-0">
-        <ZeeImage key={progress.stage.image} stage={progress.stage} />
-      </button>
-      <div className="min-w-0 flex-1">
-        <h2 className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-amber-200"><Flame size={14} /> Daily streak</h2>
-        <p className="text-xl font-black">{progress.days} day{progress.days === 1 ? "" : "s"}</p>
-        <p className="text-xs text-amber-100">{award.emoji} {award.label}</p>
+  const percent = progress.next
+    ? 100 * progress.days / progress.next.days
+    : 100;
+  return <article className="zee-card relative flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-3xl border border-amber-300/25 bg-gradient-to-br from-[#332c15] via-[#172219] to-[#091813] p-6 shadow-glow">
+    <header className="flex items-start justify-between gap-2">
+      <div>
+        <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-amber-200"><Flame size={16} /> Daily streak</h2>
+        <p className="mt-2 text-3xl font-black tabular-nums">{progress.days} day{progress.days === 1 ? "" : "s"}</p>
+        <p className="mt-1 text-sm font-medium text-amber-100">{award.emoji} {award.label}</p>
       </div>
       <button type="button" aria-label="Flex your streak on Instagram" onClick={event => { opener.current = event.currentTarget; setStoryOpen(true); }}
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-pink-300/25 bg-pink-400/10 text-pink-300">
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-pink-300/25 bg-gradient-to-tr from-orange-400/15 to-fuchsia-400/15 text-pink-200">
         <Instagram size={23} />
       </button>
-    </div>
+    </header>
+    <button type="button" onClick={event => openGallery(event.currentTarget)} aria-label="Meet Zee and explore her evolution"
+      className="flex w-full items-center gap-3 text-left">
+      <span className="relative h-20 w-16 shrink-0 rounded-full bg-amber-300/5">
+        <ZeeImage key={progress.stage.image} stage={progress.stage} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between text-sm font-semibold text-amber-100">
+          {progress.next ? "Zee’s next look" : "Legendary Zee"} <ChevronRight size={16} />
+        </span>
+        <span className="my-2 block h-1.5 overflow-hidden rounded-full bg-white/10">
+          <span className="block h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-200" style={{width: percent + "%"}} />
+        </span>
+        <span className="block text-xs text-white/75">{progress.next ? `Day ${progress.next.days} · ${progress.remaining} ${progress.remaining === 1 ? "day" : "days"} to go` : "All looks unlocked"}</span>
+      </span>
+    </button>
     {expiresSoon && <p role="status" className="mt-2 text-xs font-bold text-amber-200">Your streak expires soon. Record an eligible visit or step goal today.</p>}
-    <p className="mt-2 border-t border-amber-200/15 pt-2 text-xs leading-relaxed text-amber-50" aria-live="polite">
+    <p className="border-t border-amber-200/20 pt-3 text-sm leading-5 text-amber-50" aria-live="polite">
       <Sparkles className="inline text-amber-200" size={13} /> <b>Zee says</b> “{quote}”
     </p>
     {galleryOpen && <ZeeGallery streak={progress.days} onClose={closeGallery} />}
