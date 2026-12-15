@@ -176,7 +176,8 @@ function FoodRow({
               }
               if (e.key === "Enter") {
                 e.preventDefault();
-                choose(Math.max(active, 0));
+                if (active >= 0) choose(active);
+                else setOptions([]);
               }
             }}
           />

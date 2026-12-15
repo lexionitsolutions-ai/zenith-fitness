@@ -1,4 +1,4 @@
-﻿import { Diet, Target, card, wrap } from "../../diet-logging/view";
+import { Diet, Target, card, wrap } from "../../diet-logging/view";
 import { today } from "../../diet-logging/dates";
 import { getSession } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
@@ -101,7 +101,7 @@ export default async function Page({
             <p className="text-sm text-white/70">{t.goal}</p>
             <p
               className={
-                !total
+                !p.meals.length
                   ? "text-gray-400"
                   : total > t.kcal
                     ? "text-red-300"
@@ -109,7 +109,7 @@ export default async function Page({
               }
             >
               {total} / {t.kcal} kcal ·{" "}
-              {!total
+              {!p.meals.length
                 ? "No meals"
                 : total > t.kcal
                   ? "Over target"

@@ -8,6 +8,7 @@ function mock(
   info: unknown = { projectId: "test", billingEnabled: false },
   status = 200,
   kcal = 180,
+  name = "methi malai kofta",
 ) {
   vi.stubEnv("PT_GEMINI_API_KEY","test-key");
   vi.stubEnv("PT_GEMINI_PROJECT_ID", "test");
@@ -31,7 +32,7 @@ function mock(
                   {
                     text: JSON.stringify([
                       {
-                        name: "methi malai kofta",
+                        name,
                         kcal,
                         liquid: false,
                         serving: 50,
@@ -107,3 +108,18 @@ it("keeps incomplete portions and age-ineligible accounts offline", async () => 
 });
 
 it("keeps the AI key separate from billing credentials",async()=>{const f=mock();await estimate("1 methi malai kofta",[],adult); expect(f.mock.calls[1][1].headers["x-goog-api-key"]).toBeUndefined();expect(f.mock.calls[2][1].headers).toEqual({"x-goog-api-key":"test-key","Content-Type":"application/json"});});
+
+it("keeps diet and regular Coke separate for cans and ml", async () => {
+  const f = mock();
+  const items = await estimate("250 ml Diet Coke, 1 can Coke, 1 can Diet Coke", [], adult);
+  expect(items?.map(i => i.kcal)).toEqual([0, 145, 0]);
+  expect(items?.[1].food).toContain("330 ml");
+  expect(f).not.toHaveBeenCalled();
+});
+it("asks Gemini only for an unknown canned drink and accepts zero kcal", async () => {
+  const f = mock(undefined, 200, 0, "sparkling lime zero");
+  const items = await estimate("1 can Coke, 1 can sparkling lime zero", [], adult);
+  expect(items?.map(i => i.kcal)).toEqual([145, 0]);
+  expect(items?.[1].food).toContain("Gemini estimate");
+  expect(JSON.parse(f.mock.calls[2][1].body).contents[0].parts[0].text).toBe('["sparkling lime zero"]');
+});

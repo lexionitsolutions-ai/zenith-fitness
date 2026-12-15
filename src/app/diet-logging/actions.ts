@@ -83,7 +83,7 @@ export async function save(_: string, f: FormData) {
           plan?.member.birthDate,
         );
         if (!items)
-          return "Could not estimate every item. Use quantities like 2 roti, 1 wati dal, 100 g rice. Choose a suggested food for each item.";
+          return "Could not estimate every item. Check the food names and portions, choose a suggestion or retry later if AI estimates are unavailable.";
         const data = {
           description,
           kcal: items.reduce((s, i) => s + i.kcal, 0),

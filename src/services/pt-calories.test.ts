@@ -26,6 +26,7 @@ it("uses IST and distinguishes empty and incomplete days", () => {
   vi.useFakeTimers().setSystemTime(new Date("2026-12-13T18:30:00Z"));
   expect(today()).toBe("2026-12-14");
   expect(status(0, 100, false)).toBe("No meals");
+  expect(status(0, 100, false, true)).toBe("Within target");
   expect(status(100, 100, false)).toBe("Within target");
   expect(status(90, 100, true)).toBe("In progress");
   expect(status(101, 100, true)).toBe("Over target");

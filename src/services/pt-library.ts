@@ -48,6 +48,14 @@ regional.push(
     liquid: true,
     source: "Coca-Cola India Original",
   },
+  {
+    name: "Diet Coke",
+    aliases: ["diet coca cola", "diet coca-cola", "coke diet", "dietcoke"],
+    kcal: 0,
+    serving: 200,
+    liquid: true,
+    source: "Coca-Cola India Diet Coke",
+  },
   ...[
     "Misal Pav|180|250",
     "Vada Pav|280|120",
@@ -365,7 +373,7 @@ export function localMeal(input: string, custom: Food[] = []) {
     const row = resolveFood(portion.food, custom);
     if (!row || !portion.amount || portion.amount <= 0) return null;
     const item = calculate(row, portion);
-    if (item.kcal < 1 || item.kcal > 10000) return null;
+    if (!Number.isFinite(item.kcal) || item.kcal < 0 || item.kcal > 10000) return null;
     items.push(item);
   }
   return items.length ? items : null;

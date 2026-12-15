@@ -111,7 +111,7 @@ export async function Diet({
       "Over target": "text-red-300 bg-red-500/15",
       "In progress": "text-amber-300 bg-amber-500/10",
       "Within target": "text-green-300 bg-green-500/15",
-    })[status(totals.get(d) || 0, target(d).kcal, d === now)];
+    })[status(totals.get(d) || 0, target(d).kcal, d === now, totals.has(d))];
   const planId = p.id;
   const custom = editable ? await customFoods() : [];
   function editor(meal?: (typeof meals)[number]) {
@@ -161,7 +161,7 @@ export async function Diet({
           />
         </div>
         <p className={"rounded-lg p-2 " + color(date)}>
-          {status(total, t.kcal, date === now)} · {Math.abs(t.kcal - total)}{" "}
+          {status(total, t.kcal, date === now, selected.length > 0)} · {Math.abs(t.kcal - total)}{" "}
           kcal{" "}
           {total > t.kcal
             ? "over"
