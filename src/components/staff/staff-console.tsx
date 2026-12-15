@@ -115,12 +115,12 @@ export function StaffConsole() {
   return <main className="mx-auto min-h-dvh max-w-4xl px-5 py-8">
     <p className="text-sm text-zenith-400">ZENITH STAFF</p>
     <h1 className="text-3xl font-black">Member activity</h1>
-    <div className="mt-8 grid gap-5 md:grid-cols-2">
-      <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
+    <div className="mt-8 grid w-full min-w-0 grid-cols-1 gap-5 md:grid-cols-2">
+      <section className="min-w-0 max-w-full break-words rounded-3xl border border-white/10 bg-white/5 p-6">
         <h2 className="flex gap-2 font-bold"><ScanLine />Award daily visit</h2>
         <p className="mt-2 text-sm text-white/50">Scan QR, or enter mobile/admission ID. Only 5 visit points can be awarded per Indian calendar day.</p>
         <QrScanner blocked={!!busy || !!scannedMember} onScan={(value) => void visit("lookup", value)} />
-        <input disabled={!!busy} value={token} onChange={(event) => { setToken(event.target.value); setStatus(""); setScannedMember(null); }} placeholder="QR token, mobile, ZF-2, or 2" className="mt-4 w-full rounded-xl bg-black/20 p-3" />
+        <input disabled={!!busy} value={token} onChange={(event) => { setToken(event.target.value); setStatus(""); setScannedMember(null); }} placeholder="QR token, mobile, ZF-2, or 2" className="mt-4 w-full min-w-0 rounded-xl bg-black/20 p-3" />
         <button disabled={!!busy || !token.trim()} onClick={() => visit("lookup")} className="mt-3 min-h-12 w-full rounded-xl bg-white/10 font-bold">Show member</button>
         {scannedMember && <div className="mt-3 rounded-2xl bg-black/20 p-4">
           <p className="text-sm text-white/50">Confirm member</p>
@@ -131,7 +131,7 @@ export function StaffConsole() {
         <p role="status" className="mt-3 min-h-6 text-center text-sm font-semibold text-zenith-400">{status}</p>
         {scannedMember && <button disabled={!!busy} onClick={() => { setScannedMember(null); setToken(""); setStatus(""); }} className="min-h-11 w-full text-sm">Cancel and scan another member</button>}
       </section>
-      <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
+      <section className="min-w-0 max-w-full break-words rounded-3xl border border-white/10 bg-white/5 p-6">
         <h2 className="flex gap-2 font-bold"><Search />Find member</h2>
         <div className="mt-5 flex gap-2">
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Admission ID or mobile" className="min-w-0 flex-1 rounded-xl bg-black/20 p-3" />

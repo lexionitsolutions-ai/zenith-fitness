@@ -1,4 +1,4 @@
-﻿import { prisma } from "@/lib/database/prisma";
+import { prisma } from "@/lib/database/prisma";
 import { portions, parsePortion, resolveFood, type Food } from "./pt-library";
 
 // Suggestions use the bundled snapshot plus admin edits. At save time read the
@@ -13,7 +13,7 @@ export async function customFoods(input?: string) {
   const rows = await prisma.$queryRaw<
     (Food & { catalog: Pick<Food, "cup" | "measures"> | null })[]
   >`
- SELECT "name","aliases","kcal","serving","liquid","source","catalog" FROM "PtFood"
+ SELECT "name","aliases","kcal","serving","liquid","source","catalog" FROM zenith_app."PtFood"
  WHERE "catalog" IS NULL OR "name"=ANY(${wanted}::text[]) ORDER BY "name"`;
   return rows.map(({ catalog, ...row }) => ({ ...row, ...catalog }));
 }

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { Camera, CameraOff } from "lucide-react";
@@ -100,7 +100,7 @@ export function QrScanner({
     <div className="mt-4">
       <div
         id="zenith-qr-reader"
-        className="relative min-h-64 overflow-hidden rounded-2xl bg-black/25"
+        className="relative min-h-64 w-full min-w-0 max-w-full overflow-hidden rounded-2xl bg-black/25"
       >
         {active && (
           <>
@@ -109,7 +109,7 @@ export function QrScanner({
               muted
               playsInline
               aria-label="QR camera preview"
-              className="block w-full"
+              className="block h-auto w-full min-w-0 max-w-full"
             />
             <div
               aria-hidden="true"

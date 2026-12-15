@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 import { requireActiveRole } from "@/lib/auth/authorize";
 import { prisma } from "@/lib/database/prisma";
 import { consultationProfile, pendingRequest } from "@/services/diet-request";
@@ -52,7 +52,7 @@ export async function requestDiet(data: FormData) {
   )
     return { error: "Complete all required consultation fields." };
   const inserted =
-    await prisma.$executeRaw`INSERT INTO "DietConsultation" ("memberId",answers) VALUES (${memberId}::uuid,${JSON.stringify(answers)}::jsonb) ON CONFLICT ("memberId") WHERE "sentAt" IS NULL DO NOTHING`;
+    await prisma.$executeRaw`INSERT INTO zenith_app."DietConsultation" ("memberId",answers) VALUES (${memberId}::uuid,${JSON.stringify(answers)}::jsonb) ON CONFLICT ("memberId") WHERE "sentAt" IS NULL DO NOTHING`;
   refresh();
   return { created: inserted === 1 };
 }
@@ -70,7 +70,7 @@ export async function sendDiet(_: string, form: FormData) {
   if (form.get("verified") !== "yes")
     return "Confirm the recipient before sending.";
   const changed =
-    await prisma.$executeRaw`UPDATE "DietConsultation" d SET plan=${text},"sentAt"=NOW(),"sentBy"=${userId}::uuid FROM "Member" m WHERE d.id=${request.id}::uuid AND d."sentAt" IS NULL AND d."memberId"=m.id AND m."admissionId"=${request.admissionId}`;
+    await prisma.$executeRaw`UPDATE zenith_app."DietConsultation" d SET plan=${text},"sentAt"=NOW(),"sentBy"=${userId}::uuid FROM zenith_app."Member" m WHERE d.id=${request.id}::uuid AND d."sentAt" IS NULL AND d."memberId"=m.id AND m."admissionId"=${request.admissionId}`;
   if (!changed)
     return "This request changed. Refresh the queue before sending.";
   refresh();

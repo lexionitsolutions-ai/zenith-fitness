@@ -35,9 +35,9 @@ async function update(form: FormData) {
     if (original) {
       const { aliases, serving, kcal, liquid, source, cup, measures } =
         original;
-      await prisma.$executeRaw`UPDATE "PtFood" SET aliases=${aliases}::text[],serving=${serving},kcal=${kcal},liquid=${liquid},source=${source},catalog=${JSON.stringify({ cup, measures })}::jsonb WHERE "name"=${original.name} AND catalog IS NULL`;
+      await prisma.$executeRaw`UPDATE zenith_app."PtFood" SET aliases=${aliases}::text[],serving=${serving},kcal=${kcal},liquid=${liquid},source=${source},catalog=${JSON.stringify({ cup, measures })}::jsonb WHERE "name"=${original.name} AND catalog IS NULL`;
     } else
-      await prisma.$executeRaw`DELETE FROM "PtFood" WHERE "name"=${name} AND catalog IS NULL`;
+      await prisma.$executeRaw`DELETE FROM zenith_app."PtFood" WHERE "name"=${name} AND catalog IS NULL`;
   } else {
     const parsed = z
       .object({
@@ -65,7 +65,7 @@ async function update(form: FormData) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(415221)`;
       const existing = await tx.$queryRaw<
         Food[]
-      >`SELECT * FROM "PtFood" WHERE catalog IS NULL`;
+      >`SELECT * FROM zenith_app."PtFood" WHERE catalog IS NULL`;
       const rows = [...existing, ...base];
       const canonical =
         rows.find((r) => key(r.name) === key(name))?.name ?? name;
@@ -81,7 +81,7 @@ async function update(form: FormData) {
       const aliases = [...new Set(food.aliases.map(key))].filter(
         (a) => a !== key(name),
       );
-      await tx.$executeRaw`INSERT INTO "PtFood" ("name","kcal","serving","source","aliases","liquid") VALUES (${canonical},${kcal},${serving},${source},${aliases}::text[],${liquid}) ON CONFLICT ("name") DO UPDATE SET "kcal"=EXCLUDED."kcal","serving"=EXCLUDED."serving","source"=EXCLUDED."source","aliases"=EXCLUDED."aliases","liquid"=EXCLUDED."liquid","catalog"=NULL`;
+      await tx.$executeRaw`INSERT INTO zenith_app."PtFood" ("name","kcal","serving","source","aliases","liquid") VALUES (${canonical},${kcal},${serving},${source},${aliases}::text[],${liquid}) ON CONFLICT ("name") DO UPDATE SET "kcal"=EXCLUDED."kcal","serving"=EXCLUDED."serving","source"=EXCLUDED."source","aliases"=EXCLUDED."aliases","liquid"=EXCLUDED."liquid","catalog"=NULL`;
       return true;
     });
     if (!saved) redirect(path + "?error=alias");
