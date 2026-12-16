@@ -38,6 +38,14 @@ Content-Type: application/json
 
 ## Current Backend Behavior
 
+- Membership expiry reminders run daily at 09:00 Asia/Kolkata (03:30 UTC), on the 5-, 3-, and 1-day milestones.
+- `GET /api/notifications/membership-reminders` requires `Authorization: Bearer <CRON_SECRET>`. Vercel supplies this for the daily cron configured in `vercel.json`.
+- Add `?dryRun=1` with the same authorization to inspect aggregate eligibility without queueing or sending messages.
+- Only active member accounts with registered active Android/iOS FCM devices are eligible. A deterministic delivery ID prevents duplicate queue entries for the same account, device, expiry date and milestone.
+- Eligibility follows canonical membership periods and the dashboard's current membership selection. A contiguous renewal in the same category suppresses reminders. Eligibility and device ownership are checked again immediately before sending.
+- The reminder job sends only its eligible reminders, in batches. Delivery results use the existing `NotificationDelivery` log. Provider failures are recorded as `FAILED`; they are not silently reported as delivered. A user must have allowed notifications and registered their device in the installed app.
+- Set a production `CRON_SECRET` before deploying the schedule. No app-store rebuild is needed for this server-side schedule.
+
 - Device tokens are stored in `PushDevice`.
 - Publishing an announcement queues notification rows in `NotificationDelivery`.
 - `POST /api/notifications/send` sends queued FCM notifications and marks delivery rows `SENT`, `FAILED`, or `SKIPPED`.
