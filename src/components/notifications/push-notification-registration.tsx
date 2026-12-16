@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { safeLocalStorage } from "@/lib/browser-storage";
 import { Capacitor } from "@capacitor/core";
 import type { Token } from "@capacitor/push-notifications";
@@ -57,8 +58,11 @@ export async function unregisterPushNotifications() {
 }
 
 export function PushNotificationRegistration() {
+  // The root layout stays mounted when login navigates to the dashboard.
+  const path = usePathname();
+  const canRegister = Boolean(path && path !== "/" && !/^\/(login|signup|reset-password)(\/|$)/.test(path));
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
+    if (!canRegister || !Capacitor.isNativePlatform()) return;
 
     let active = true;
     const listeners: PluginListenerHandle[] = [];
@@ -117,7 +121,7 @@ export function PushNotificationRegistration() {
       active = false;
       for (const listener of listeners.splice(0)) void listener.remove();
     };
-  }, []);
+  }, [canRegister]);
 
   return null;
 }
