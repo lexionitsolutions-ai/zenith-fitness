@@ -1,5 +1,5 @@
 ﻿import { it, expect } from "vitest";
-import { parsePlan, planError } from "./diet-plan";
+import { parsePlan, planError, preparePlan } from "./diet-plan";
 import { dietDocument } from "./diet-pdf";
 export const example = `*Client ID:* ZF-77
 *Current Weight:* 85 kg
@@ -60,10 +60,33 @@ it("keeps the starting target distinct from maintenance and meal totals", () => 
   expect(doc).toContain("2,250 kcal/day");
   expect(doc).toContain("Chilla");
 });
-it("rejects a mismatched client or incomplete plan", () => {
-  expect(planError(parsePlan(example), "ZF-77")).toBe("");
-  expect(planError(parsePlan(example), "ZF-78")).toContain("Client ID");
-  expect(
-    planError(parsePlan(example.replace("140 g", "")), "ZF-77"),
-  ).toBeTruthy();
+it("accepts matching names and corrects the pasted ID for display and storage", () => {
+  const prepared = preparePlan("• *Client Name:* Priya   Shah\n" + example, "ZF-78");
+  expect(planError(prepared.plan, " PRIYA shah ")).toBe("");
+  expect(prepared.plan.id).toBe("ZF-78");
+  expect(prepared.text).not.toContain("ZF-77");
+});
+it("requires a matching full name even when the ID matches", () => {
+  expect(planError(parsePlan(example), "Priya Shah")).toContain("name");
+  expect(planError(parsePlan("Member Name: Priya Rao\n" + example), "Priya Shah")).toContain("name");
+});
+it("formats free text without targets, weights, ID or timed meals", () => {
+  const p = parsePlan("Name: Priya Shah\nMorning: Poha");
+  expect(planError(p, "Priya Shah")).toBe("");
+  expect(JSON.stringify(dietDocument(p, "logo"))).toContain("Morning: Poha");
+});
+it("separates optional meals from daily totals and reads alternate labels", () => {
+  const p = parsePlan(`• Desired Weight: 65 kg
+• Duration: 12 Weeks
+• Initial Daily Calorie Target: Approximately 2,600 kcal
+⏰ *MID-MORNING OPTION*
+If hungry, shift fruit from breakfast.
+⏰ *PRE-WORKOUT MEAL – 45–90 MINUTES BEFORE WORKOUT*
+• Banana
+⏰ *EVENING SNACK – OPTIONAL*
+• Chana
+📊 *APPROXIMATE DAILY TOTAL*
+• Calories: 2,500–2,650 kcal`);
+  expect(p).toMatchObject({ weight: "65 kg", duration: "12 Weeks", target: "2,600 kcal" });
+  expect(p.meals.map(m => m.main)).toEqual([[], ["Banana"], ["Chana"]]);
 });

@@ -56,7 +56,7 @@ export function parsePlan(text: string) {
     lines;
   const target =
     value(
-      "(?:starting |daily )?calorie target|target calories|daily calorie intake",
+      "(?:(?:starting|initial) )?(?:daily )?calorie target|target calories|daily calorie intake",
     ) || value("total calories", macro);
   const maintenance = value("(?:estimated )?maintenance calories");
   const macros = [
@@ -71,7 +71,7 @@ export function parsePlan(text: string) {
   for (const line of lines) {
     if (
       heading.test(line) ||
-      /^daily nutrition summary|^food options/i.test(line)
+      /^(?:daily nutrition summary|approximate daily total|food options)/i.test(line)
     ) {
       current = undefined;
       continue;
@@ -79,7 +79,7 @@ export function parsePlan(text: string) {
     const timed = line.match(timing);
     if (
       timed ||
-      /^(?:optional )?(?:post[- ]workout(?: meal| snack)?|breakfast|lunch|dinner|mid[- ]morning (?:meal|snack)|evening snack|bedtime meal)$/i.test(
+      /^(?:optional )?(?:(?:pre|post)[- ]workout(?: meal| snack)?|breakfast|lunch|dinner|mid[- ]morning (?:meal|snack|option)|evening snack|bedtime meal)(?:\s*[-–—]\s*.+)?$/i.test(
         line,
       )
     ) {
@@ -112,12 +112,12 @@ export function parsePlan(text: string) {
     else current.notes.push(line);
   }
   return {
-    name: field("client name|member name"),
+    name: field("(?:(?:client|member) )?(?:full )?name"),
     id: field("client id|member id"),
     goal: field("goal"),
-    duration: field("target duration"),
+    duration: field("(?:target )?duration"),
     current: value("current weight"),
-    weight: value("target weight"),
+    weight: value("(?:target|desired) weight"),
     target,
     maintenance,
     macros,
@@ -126,12 +126,20 @@ export function parsePlan(text: string) {
   };
 }
 export type DietPlan = ReturnType<typeof parsePlan>;
-export function planError(p: DietPlan, admissionId: string) {
-  if (p.id && p.id.toUpperCase() !== admissionId.toUpperCase())
-    return "Client ID does not match this member. Check the recipient and plan.";
-  if (!p.target || !p.weight || !p.current || p.macros.some(([, v]) => !v))
-    return "Check the calorie target, both weights and all four nutrition targets.";
-  if (!p.meals.length)
-    return "No meals detected. Include a time and meal heading, such as 09:00 AM – BREAKFAST.";
+export function planError(p: DietPlan, memberName: string) {
+  const normalize = (name: string) =>
+    name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  if (!p.name) return "Include the client’s name in the plan, for example Client Name: Priya Shah.";
+  if (normalize(p.name) !== normalize(memberName))
+    return "Client name does not match this member. Check the recipient and plan.";
   return "";
+}
+
+export function preparePlan(text: string, admissionId: string) {
+  const formatted = text.split(/\r?\n/).map((line) =>
+    /^(?:• )?(?:client|member) id:/i.test(clean(line))
+      ? "Client ID: " + admissionId
+      : line,
+  ).join("\n");
+  return { text: formatted, plan: parsePlan(formatted) };
 }

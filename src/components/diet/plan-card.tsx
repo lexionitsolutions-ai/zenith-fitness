@@ -8,19 +8,19 @@ export function PlanCard({ plan: p }: { plan: DietPlan }) {
       <div className="overflow-hidden rounded-3xl border border-[#dabc5a]/40 bg-gradient-to-br from-[#173c31] to-[#0c1b17] shadow-lg">
         <div className="p-5">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-[#e5c553]">
-            Zenith Fitness · Daily target
+            Zenith Fitness · {p.target ? "Daily target" : "Diet plan"}
           </p>
-          <h2 className="mt-2 text-4xl font-black tracking-tight text-amber-100">
+          {p.target && <h2 className="mt-2 text-4xl font-black tracking-tight text-amber-100">
             {p.target}
             <span className="text-lg">/day</span>
-          </h2>
+          </h2>}
           {p.maintenance && (
             <p className="mt-1 text-sm text-white/70">
               Maintenance · {p.maintenance}/day
             </p>
           )}
           <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {p.macros.map(([label, value], i) => (
+            {p.macros.map(([label, value], i) => value && (
               <div className="rounded-2xl bg-black/25 p-3" key={label}>
                 <div className="text-xs text-white/75">
                   {["🥩", "🍚", "🥑", "🥗"][i]} {label}
@@ -30,25 +30,25 @@ export function PlanCard({ plan: p }: { plan: DietPlan }) {
             ))}
           </div>
         </div>
-        <div className="border-t border-white/10 bg-black/20 p-5">
+        {(p.current || p.weight || p.goal || p.duration) && <div className="border-t border-white/10 bg-black/20 p-5">
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-white/70">Current weight</p>
-              <b className="text-2xl">{p.current}</b>
+              <b className="text-2xl">{p.current || "—"}</b>
             </div>
             <ArrowRight className="text-amber-300" />
             <div className="text-right">
               <p className="text-xs text-white/70">Target weight</p>
-              <b className="text-2xl text-amber-200">{p.weight}</b>
+              <b className="text-2xl text-amber-200">{p.weight || "—"}</b>
             </div>
           </div>
           <p className="mt-2 text-sm text-white/70">
             {[p.goal, p.duration].filter(Boolean).join(" · ")}
           </p>
-        </div>
+        </div>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-bold">Daily meals</h2>
+        <h2 className="text-xl font-bold">{p.meals.length ? "Daily meals" : "Diet plan"}</h2>
         <DownloadPlan plan={p} />
       </div>
       <div className="space-y-3">
@@ -108,7 +108,7 @@ export function PlanCard({ plan: p }: { plan: DietPlan }) {
           </details>
         ))}
       </div>
-      <details className="rounded-2xl border border-amber-300/30 p-4">
+      <details open={!p.meals.length} className="rounded-2xl border border-amber-300/30 p-4">
         <summary className="cursor-pointer font-bold text-amber-200">
           Read the full diet plan
         </summary>

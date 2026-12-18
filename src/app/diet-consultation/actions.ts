@@ -2,7 +2,7 @@
 import { requireActiveRole } from "@/lib/auth/authorize";
 import { prisma } from "@/lib/database/prisma";
 import { consultationProfile, pendingRequest } from "@/services/diet-request";
-import { parsePlan, planError } from "@/lib/diet-plan";
+import { preparePlan, planError } from "@/lib/diet-plan";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -64,13 +64,13 @@ export async function sendDiet(_: string, form: FormData) {
   const text = String(form.get("plan") || "").trim();
   if (!text || text.length > 80000)
     return "Paste a plan of up to 80,000 characters.";
-  const parsed = parsePlan(text);
-  const error = planError(parsed, request.admissionId);
+  const prepared = preparePlan(text, request.admissionId);
+  const error = planError(prepared.plan, request.fullName);
   if (error) return error;
   if (form.get("verified") !== "yes")
     return "Confirm the recipient before sending.";
   const changed =
-    await prisma.$executeRaw`UPDATE zenith_app."DietConsultation" d SET plan=${text},"sentAt"=NOW(),"sentBy"=${userId}::uuid FROM zenith_app."Member" m WHERE d.id=${request.id}::uuid AND d."sentAt" IS NULL AND d."memberId"=m.id AND m."admissionId"=${request.admissionId}`;
+    await prisma.$executeRaw`UPDATE zenith_app."DietConsultation" d SET plan=${prepared.text},"sentAt"=NOW(),"sentBy"=${userId}::uuid FROM zenith_app."Member" m WHERE d.id=${request.id}::uuid AND d."sentAt" IS NULL AND d."memberId"=m.id AND m."admissionId"=${request.admissionId}`;
   if (!changed)
     return "This request changed. Refresh the queue before sending.";
   refresh();

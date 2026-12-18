@@ -1,7 +1,7 @@
 ﻿"use client";
 import { useActionState, useMemo, useState } from "react";
 import { sendDiet } from "@/app/diet-consultation/actions";
-import { parsePlan, planError } from "@/lib/diet-plan";
+import { preparePlan, planError } from "@/lib/diet-plan";
 import { PlanCard } from "@/components/diet/plan-card";
 export function Editor({
   id,
@@ -15,8 +15,8 @@ export function Editor({
   const [message, send, busy] = useActionState(sendDiet, "");
   const [text, setText] = useState("");
   const [verified, setVerified] = useState(false);
-  const plan = useMemo(() => parsePlan(text), [text]);
-  const issue = planError(plan, code);
+  const plan = useMemo(() => preparePlan(text, code).plan, [text, code]);
+  const issue = planError(plan, name);
   return (
     <form action={send} className="space-y-4">
       <input name="id" type="hidden" value={id} />
@@ -29,7 +29,7 @@ export function Editor({
             setText(e.target.value);
             setVerified(false);
           }}
-          placeholder="Paste the full Zenith Fitness plan, including the client details and meal timings"
+          placeholder="Paste the full Zenith Fitness plan, including Client Name: followed by the member’s full name"
           maxLength={80000}
           required
           className="mt-2 min-h-56 w-full rounded-2xl border border-white/20 bg-white/5 p-4 text-sm font-normal"
@@ -43,8 +43,7 @@ export function Editor({
       {text && !issue && (
         <>
           <p className="text-sm text-white/70">
-            Member preview · {plan.name || "Name missing"} ·{" "}
-            {plan.id || "ID missing"}
+            Member preview · {name} · {code}
           </p>
           <PlanCard plan={plan} />
           <label className="flex items-start gap-3 rounded-xl bg-white/5 p-4">

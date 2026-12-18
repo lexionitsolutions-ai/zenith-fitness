@@ -87,7 +87,7 @@ export function dietDocument(p: DietPlan, logo: string): TDocumentDefinitions {
     },
     { text: "DAILY CALORIE TARGET", bold: true, color: green, fontSize: 10 },
     {
-      text: p.target + "/day",
+      text: p.target ? p.target + "/day" : "—",
       fontSize: 27,
       bold: true,
       color: green,
@@ -101,12 +101,12 @@ export function dietDocument(p: DietPlan, logo: string): TDocumentDefinitions {
     },
     table(
       p.macros.map(([label]) => label),
-      [p.macros.map(([, v]) => v)],
+      [p.macros.map(([, v]) => v || "—")],
       ["*", "*", "*", "*"],
     ),
     table(
       ["Current weight", "Target weight", "Target duration"],
-      [[p.current, p.weight, p.duration || "—"]],
+      [[p.current || "—", p.weight || "—", p.duration || "—"]],
       ["*", "*", "*"],
     ),
     {
@@ -157,14 +157,7 @@ export function dietDocument(p: DietPlan, logo: string): TDocumentDefinitions {
         (batch[batch.length - 1].time || batch[batch.length - 1].title),
     );
     for (const meal of batch) {
-      const notes = meal.notes.filter(
-        (s) =>
-          !s.endsWith(":") &&
-          /optional|only if|if dinner|if hungry|not compulsory|minutes before/i.test(
-            s,
-          ),
-      );
-      const primary = meal.main.length ? meal.main : meal.notes.slice(0, 1);
+      const primary = meal.main.length ? meal.main : meal.notes;
       content.push(
         {
           text: [meal.time, meal.title].filter(Boolean).join("    /    "),
@@ -184,9 +177,9 @@ export function dietDocument(p: DietPlan, logo: string): TDocumentDefinitions {
           ["*", "*"],
         ),
       );
-      if (notes.length && meal.main.length)
+      if (meal.notes.length && meal.main.length)
         content.push({
-          text: notes.slice(0, 2).join(" "),
+          text: meal.notes.join(" "),
           fontSize: 9,
           color: "#3d6656",
           margin: [0, -6, 0, 9],
@@ -301,6 +294,12 @@ export function dietDocument(p: DietPlan, logo: string): TDocumentDefinitions {
       margin: [38, 15, 38, 0],
     }),
     pageBreakBefore: (node, next) => !!node.headlineLevel && next.length === 0,
-    content,
+    content: p.meals.length ? content : [
+      content[0],
+      ...p.sections.flatMap((section): Content[] => [
+        { text: section.title, bold: true, color: green, margin: [0, 12, 0, 6] },
+        ...section.lines.map((text) => ({ text })),
+      ]),
+    ],
   };
 }
