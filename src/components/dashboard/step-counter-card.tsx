@@ -130,6 +130,12 @@ export function StepCounterCard({ memberName }: { memberName: string }) {
     </div>
     {native && (!sensor?.permitted || !sensor?.enabled) && <button type="button" onClick={enable} disabled={!data || busy || sensor?.available === false} className="mt-4 min-h-12 w-full rounded-xl bg-zenith-400 px-4 font-bold text-black disabled:opacity-50">{sensor?.available === false ? "Step counting unavailable on this device" : "Enable daily step counting"}</button>}
     {error && <p role="alert" className="mt-3 text-sm text-amber-200">{error}</p>}
+    <figure className="mt-3 border-t border-white/15 pt-3">
+      <figcaption id="steps-audio-title" className="mb-2 text-sm font-semibold text-zenith-200">
+        Audio Explanation of Steps Feature and Vacation Mode
+      </figcaption>
+      <audio controls preload="none" aria-labelledby="steps-audio-title" className="w-full" src="/audio/steps-and-vacation-mode.mp3" />
+    </figure>
     {achievement && <StepStoryDialog achievement={achievement} onClose={() => setAchievement(undefined)} />}
   </article>;
 }
