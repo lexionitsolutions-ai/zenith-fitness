@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, Dumbbell, TrendingDown, Trophy } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, Dumbbell, Headphones, TrendingDown, Trophy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { unregisterPushNotifications } from "@/components/notifications/push-notification-registration";
@@ -121,6 +121,17 @@ export function Dashboard({ data }: { data: Data }) {
         <ZeeStreakCard memberName={data.member.name} currentStreak={data.currentStreak} streakExpiresAt={data.streakExpiresAt} streakExpiresSoon={data.streakExpiresSoon} streakBusinessDate={data.streakBusinessDate} />
         <StepCounterCard memberName={data.member.name} />
       </section>
+
+      <details className="group mt-4 rounded-xl border border-white/10 bg-white/[.04]">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2 text-sm font-semibold text-zenith-200 [&::-webkit-details-marker]:hidden">
+          <Headphones size={18} className="shrink-0" aria-hidden="true" />
+          <span id="steps-audio-title">Audio Explanation of Steps Feature and Vacation Mode</span>
+          <ChevronDown size={18} className="ml-auto shrink-0 group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="px-4 pb-3">
+          <audio controls preload="none" aria-labelledby="steps-audio-title" className="w-full" src="/audio/steps-and-vacation-mode.mp3" />
+        </div>
+      </details>
 
       <section className="mt-7">
         <FitnessTargetCard data={data.fitnessTarget} />
