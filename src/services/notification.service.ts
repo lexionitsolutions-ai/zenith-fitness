@@ -143,17 +143,19 @@ export async function unregisterPushDevice(userId: string, input: unknown) {
 
 export async function queueNotificationForUsers(userIds: string[], payload: NotificationPayload) {
   const uniqueUserIds = [...new Set(userIds)];
-  if (uniqueUserIds.length === 0) return { queued: 0 };
+  if (uniqueUserIds.length === 0) return { queued: 0, deliveryIds: [] as string[] };
 
   const devices = await prisma.pushDevice.findMany({
     where: { userId: { in: uniqueUserIds }, isActive: true },
     select: { id: true, userId: true, provider: true },
   });
 
-  if (devices.length === 0) return { queued: 0 };
+  if (devices.length === 0) return { queued: 0, deliveryIds: [] as string[] };
 
+  const deliveryIds = devices.map(() => crypto.randomUUID());
   await prisma.notificationDelivery.createMany({
-    data: devices.map((device) => ({
+    data: devices.map((device, index) => ({
+      id: deliveryIds[index],
       userId: device.userId,
       pushDeviceId: device.id,
       provider: device.provider,
@@ -164,12 +166,12 @@ export async function queueNotificationForUsers(userIds: string[], payload: Noti
     })),
   });
 
-  return { queued: devices.length };
+  return { queued: devices.length, deliveryIds };
 }
 
 export async function queueAnnouncementNotification(announcement: { id: string; title: string; message: string | null; startsAt: Date }) {
   const now = new Date();
-  if (announcement.startsAt > now) return { queued: 0 };
+  if (announcement.startsAt > now) return { queued: 0, deliveryIds: [] as string[] };
 
   const members = await prisma.user.findMany({
     where: { role: Role.MEMBER, isActive: true },
@@ -220,6 +222,15 @@ export async function sendPendingNotifications(limit = 100, deliveryIds?: string
       return;
     }
     const data = item.data as NotificationPayload["data"];
+    if (data?.type === "ANNOUNCEMENT") {
+      const announcement = await tx.announcement.findUnique({ where: { id: String(data.announcementId) }, select: { isActive: true, startsAt: true, endsAt: true } });
+      const now = new Date();
+      if (!announcement?.isActive || announcement.startsAt > now || (announcement.endsAt && announcement.endsAt <= now)) {
+        skipped += 1;
+        await tx.notificationDelivery.update({ where: { id: item.id }, data: { status: "SKIPPED", errorCode: "ANNOUNCEMENT_INACTIVE" } });
+        return;
+      }
+    }
     if (data?.type === "MEMBERSHIP_EXPIRY") {
       const due = device.user.member ? membershipExpiryReminder(device.user.member) : null;
       if (!due || due.endDate !== data.endDate || due.days !== data.daysBeforeExpiry) {

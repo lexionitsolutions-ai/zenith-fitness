@@ -1,8 +1,8 @@
 import { generateKeyPairSync } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ lock: vi.fn(), pending: vi.fn(), devices: vi.fn(), update: vi.fn() }));
-vi.mock("@/lib/database/prisma", () => ({ prisma: { $transaction: async (run: (tx: unknown) => unknown) => run({ $queryRaw: db.lock, notificationDelivery: { findMany: db.pending, update: db.update }, pushDevice: { findMany: db.devices } }) } }));
+const db = vi.hoisted(() => ({ announcement: vi.fn(), lock: vi.fn(), pending: vi.fn(), devices: vi.fn(), update: vi.fn() }));
+vi.mock("@/lib/database/prisma", () => ({ prisma: { $transaction: async (run: (tx: unknown) => unknown) => run({ announcement: { findUnique: db.announcement }, $queryRaw: db.lock, notificationDelivery: { findMany: db.pending, update: db.update }, pushDevice: { findMany: db.devices } }) } }));
 import { sendPendingNotifications } from "./notification.service";
 
 const privateKey = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -16,6 +16,12 @@ describe("notification sender", () => {
     db.update.mockResolvedValue({});
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resetAllMocks(); });
+  it.each([[false, null], [true, new Date(1)]] as const)("skips disabled or expired posts (active %s)", async (isActive, endsAt) => {
+    db.pending.mockResolvedValue([{ id: "old", userId: "user", pushDeviceId: "phone", data: { type: "ANNOUNCEMENT", announcementId: "post" } }]);
+    db.announcement.mockResolvedValue({ isActive, startsAt: new Date(0), endsAt });
+    expect((await sendPendingNotifications()).skipped).toBe(1);
+    expect(db.update).toHaveBeenCalledWith({ where: { id: "old" }, data: { status: "SKIPPED", errorCode: "ANNOUNCEMENT_INACTIVE" } });
+  });
   it("does not select messages when another sender owns the lock", async () => {
     db.lock.mockResolvedValue([{ locked: false }]);
     expect((await sendPendingNotifications()).scanned).toBe(0);

@@ -4,6 +4,8 @@ import { prisma } from "@/lib/database/prisma";
 import { AppError, apiError } from "@/lib/errors";
 import { queueAnnouncementNotification, sendPendingNotifications } from "@/services/notification.service";
 
+export const maxDuration = 300;
+
 const IST_OFFSET_MINUTES = 330;
 
 const rawSchema = z
@@ -78,7 +80,17 @@ export async function POST(req: Request) {
       if (data.startsAt <= new Date()) {
         const queued = await queueAnnouncementNotification(data);
         queuedCount = queued.queued;
-        if (queuedCount) delivery = await sendPendingNotifications();
+        delivery = { scanned: 0, sent: 0, failed: 0, skipped: 0 };
+        const deadline = Date.now() + 100_000;
+        while (delivery.scanned < queuedCount && Date.now() < deadline) {
+          const batch = await sendPendingNotifications(100, queued.deliveryIds);
+          if (!batch.scanned) break;
+          delivery.scanned += batch.scanned;
+          delivery.sent += batch.sent;
+          delivery.failed += batch.failed;
+          delivery.skipped += batch.skipped;
+        }
+        notificationError = delivery.scanned < queuedCount;
       }
     } catch (error) {
       notificationError = true;
