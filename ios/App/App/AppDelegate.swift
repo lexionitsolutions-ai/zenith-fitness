@@ -8,6 +8,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, MessagingDelegate {
 
     var window: UIWindow?
 
+    func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        guard url.scheme == "zenithfitness", let mode = url.host, ["meal","voice"].contains(mode) else { return false }
+        UserDefaults.standard.set(mode, forKey: "zenithMealLaunch")
+        return true
+    }
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         StepTrackingCoordinator.shared.registerBackgroundRefresh()
         // Missing client configuration must not break login or step tracking.

@@ -23,6 +23,19 @@ Object.assign(release.buildSettings, {
   CODE_SIGN_IDENTITY: JSON.stringify(process.env.APPLE_SIGNING_IDENTITY),
   PROVISIONING_PROFILE_SPECIFIER: JSON.stringify(process.env.APPLE_PROFILE_NAME),
 });
+const widget = Object.values(objects.PBXNativeTarget).find(t => t && typeof t === 'object' && String(t.name).replace(/"/g, '') === 'ZenithWidget');
+if (widget) {
+  assert.ok(process.env.APPLE_WIDGET_PROFILE_NAME, 'Widget distribution profile is missing');
+  const widgetConfigs = objects.XCConfigurationList[widget.buildConfigurationList].buildConfigurations;
+  for (const item of widgetConfigs) {
+    const config = objects.XCBuildConfiguration[item.value];
+    if (String(config.name).replace(/"/g, '') === 'Release') Object.assign(config.buildSettings, {
+      CODE_SIGN_STYLE: 'Manual', DEVELOPMENT_TEAM: process.env.APPLE_TEAM_ID,
+      CODE_SIGN_IDENTITY: JSON.stringify(process.env.APPLE_SIGNING_IDENTITY),
+      PROVISIONING_PROFILE_SPECIFIER: JSON.stringify(process.env.APPLE_WIDGET_PROFILE_NAME),
+    });
+  }
+}
 if (!process.argv.includes('--check')) {
   fs.writeFileSync(file, project.writeSync().replace(/(?:explicitFileType|fileEncoding) = undefined; /g, ''));
 }

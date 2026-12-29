@@ -66,6 +66,9 @@ try {
     const executable = path.join(output, 'step-day-tests');
     run('xcrun', ['swiftc', 'ios/App/App/StepDay.swift', 'ios/Tests/main.swift', '-o', executable]);
     run(executable, []);
+    const widgetTests = path.join(output, 'widget-tests');
+    run('xcrun', ['swiftc', 'ios/App/Shared/WidgetStore.swift', 'ios/Tests/WidgetTests.swift', '-o', widgetTests]);
+    run(widgetTests, []);
     run('xcodebuild', ['-project', 'ios/App/App.xcodeproj', '-scheme', 'App', '-configuration', 'Debug',
       '-sdk', 'iphonesimulator', '-destination', 'generic/platform=iOS Simulator', 'CODE_SIGNING_ALLOWED=NO',
       '-derivedDataPath', path.join(output, 'DerivedData'), 'build']);
