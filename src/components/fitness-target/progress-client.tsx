@@ -13,7 +13,7 @@ const metrics: { key: Metric; label: string; unit: string }[] = [
   { key: "fatMassKg", label: "Fat Mass", unit: "kg" },
   { key: "bodyFatPercentage", label: "Body Fat %", unit: "%" },
 ];
-const fmt = (value: number) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 }).format(value);
+const fmt = (value: number) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value);
 const date = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 export function ProgressClient({ data }: { data: Snapshot }) {
@@ -73,25 +73,7 @@ export function ProgressClient({ data }: { data: Snapshot }) {
         {!completed && <button onClick={() => setEditingTarget(true)} className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-bold"><Pencil size={16} /> Edit Target</button>}
         <Link href={completed ? "/set-target?mode=new" : "/set-target?mode=update"} className="mt-5 inline-flex min-h-10 items-center rounded-xl bg-zenith-400 px-4 text-sm font-bold text-black">{completed ? "Set New Target" : "Add BMI Report"}</Link>
         {editingTarget && (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              submitJson("/api/member/fitness-target", {
-                targetWeightKg: isWeight ? form.get("targetValue") : undefined,
-                targetMuscleMassKg: isWeight ? undefined : form.get("targetValue"),
-                targetEndDate: form.get("targetEndDate"),
-              });
-            }}
-            className="mt-4 grid gap-3 rounded-2xl bg-black/25 p-4 sm:grid-cols-2"
-          >
-            <Input name="targetValue" label={isWeight ? "Target Weight (kg)" : "Target Muscle Mass (kg)"} defaultValue={String(isWeight ? target.targetWeightKg : target.targetMuscleMassKg)} />
-            <Input name="targetEndDate" label="Target End Date" type="date" defaultValue={target.targetEndDate} />
-            <div className="flex gap-2 sm:col-span-2">
-              <button disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-zenith-400 px-4 text-sm font-bold text-black"><Save size={16} /> Save</button>
-              <button type="button" onClick={() => setEditingTarget(false)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-bold"><X size={16} /> Cancel</button>
-            </div>
-          </form>
+          <TargetEditor target={target} busy={busy} onSave={body => submitJson("/api/member/fitness-target", body)} onCancel={() => setEditingTarget(false)} />
         )}
       </section>
 
@@ -167,5 +149,35 @@ function withChange(value: number, unit: string, change: number, changeUnit: str
 }
 
 function Input(props: { name: string; label: string; defaultValue: string; type?: string }) {
-  return <label className="block text-sm"><span className="font-bold">{props.label}</span><input required name={props.name} type={props.type ?? "number"} step={props.type === "date" ? undefined : "0.1"} defaultValue={props.defaultValue} className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 outline-none focus:border-zenith-400" /></label>;
+  return <label className="block text-sm"><span className="font-bold">{props.label}</span><input required name={props.name} type={props.type ?? "number"} step={props.type === "date" ? undefined : "0.01"} defaultValue={props.defaultValue} className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 outline-none focus:border-zenith-400" /></label>;
+}
+
+export function TargetEditor({ target, busy, onSave, onCancel }: {
+  target: NonNullable<Snapshot["target"]>;
+  busy: boolean;
+  onSave: (body: unknown) => void;
+  onCancel: () => void;
+}) {
+  const isWeight = target.goalType === "WEIGHT_LOSS";
+  return (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              onSave({
+                targetWeightKg: isWeight ? form.get("targetValue") : undefined,
+                targetMuscleMassKg: isWeight ? undefined : form.get("targetValue"),
+                targetEndDate: form.get("targetEndDate"),
+              });
+            }}
+            className="mt-4 grid gap-3 rounded-2xl bg-black/25 p-4 sm:grid-cols-2"
+          >
+            <Input name="targetValue" label={isWeight ? "Target Weight (kg)" : "Target Muscle Mass (kg)"} defaultValue={String(isWeight ? target.targetWeightKg : target.targetMuscleMassKg)} />
+            <Input name="targetEndDate" label="Target End Date" type="date" defaultValue={target.targetEndDate} />
+            <div className="flex gap-2 sm:col-span-2">
+              <button disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-zenith-400 px-4 text-sm font-bold text-black"><Save size={16} /> Save</button>
+              <button type="button" onClick={() => onCancel()} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-bold"><X size={16} /> Cancel</button>
+            </div>
+          </form>
+  );
 }

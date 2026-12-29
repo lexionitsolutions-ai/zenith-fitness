@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, Dumbbell, Scale, Trophy } from "lucide-react";
+import { TargetEditor } from "./progress-client";
+import { FileUp, Camera, ChartNoAxesCombined, Pencil, LoaderCircle, ArrowLeft, CheckCircle2, Dumbbell, Scale, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useMemo, useState } from "react";
@@ -48,12 +49,41 @@ export function SetTargetClient({ initialData }: { initialData: Snapshot }) {
       if (!updateMode) setStartDate(values.assessmentDate);
       setNotice(updateMode ? "Check the new readings below, then save your progress." : "Check the readings below, then choose your target.");
     } catch {
-      setNotice("Could not verify all five fields. Choose a SavvyProMax PDF or enter the values manually.");
+      setNotice("Could not verify all five fields. Try a clearer, straight-on photo of the full SavvyProMax report, choose its PDF or enter the values below.");
     } finally {
       setReading(false);
     }
   }
+  const [editing, setEditing] = useState(false);
+  const [targetMessage, setTargetMessage] = useState("");
   const activeTarget = initialData.target;
+  async function saveTarget(body: unknown) {
+    setSubmitting(true);
+    setTargetMessage("");
+    try {
+      const response = await fetch("/api/member/fitness-target", {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      const json = await response.json();
+      if (!response.ok || !json.success) {
+        setTargetMessage(json.error?.message ?? "Could not update your target.");
+        return;
+      }
+      setEditing(false);
+      setTargetMessage("Target updated. Your BMI history is unchanged.");
+      router.refresh();
+    } catch {
+      setTargetMessage("Could not update your target. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function chooseFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (file) void upload(file);
+  }
 
   const goalCurrent = useMemo(() => goalType === "WEIGHT_LOSS" ? Number(bmi.weightKg) : Number(bmi.skeletalMuscleMassKg), [bmi, goalType]);
 
@@ -84,7 +114,7 @@ export function SetTargetClient({ initialData }: { initialData: Snapshot }) {
     return (
       <Shell>
         <section className="mt-8 rounded-3xl border border-zenith-400/30 bg-zenith-500/[.10] p-6 text-center">
-          <CheckCircle2 className="mx-auto text-zenith-300" size={52} />
+          <CheckCircle2 className="mx-auto text-zenith-400" size={52} />
           <h1 className="mt-4 text-3xl font-black">{updateMode ? "BMI Updated!" : "Target Set!"}</h1>
           <p className="mt-2 text-white/60">{updateMode ? "Your BMI report has been added to your existing progress history." : "Great start! Your fitness journey is now being tracked."}</p>
           {success.rewardAwarded && <p className="mt-5 text-lg font-black text-amber-200">+50 Points Earned</p>}
@@ -128,20 +158,44 @@ export function SetTargetClient({ initialData }: { initialData: Snapshot }) {
 
   return (
     <Shell>
-      <form onSubmit={submit} className="mt-8 space-y-6">
+      {updateMode && activeTarget && (
+        <section className="mt-6">
+          <div className="flex flex-wrap gap-3 text-sm font-bold">
+            <Link href="/my-progress" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-zenith-400/40 bg-zenith-400/10 px-3 text-zenith-400">
+              <ChartNoAxesCombined size={18} /> View Progress
+            </Link>
+            {activeTarget.status !== "COMPLETED" && (
+              <button type="button" disabled={submitting || reading} aria-expanded={editing}
+                onClick={() => { setEditing(!editing); setTargetMessage(""); }}
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/5 px-3">
+                <Pencil size={16} /> Edit Target
+              </button>
+            )}
+          </div>
+          {editing && <TargetEditor target={activeTarget} busy={submitting} onSave={saveTarget} onCancel={() => setEditing(false)} />}
+          <p role="status" className="mt-2 text-sm text-amber-200">{targetMessage}</p>
+        </section>
+      )}
+      <form onSubmit={submit} className="mt-5 space-y-6">
         <section className="rounded-3xl border border-white/10 bg-white/[.04] p-5">
           <h1 className="text-2xl font-black">{updateMode ? "Update Your BMI Progress" : "Your Current BMI Report"}</h1>
-          <label className="relative mt-4 inline-flex min-h-12 cursor-pointer items-center rounded-xl border border-zenith-400/60 px-4 font-bold text-zenith-300 focus-within:ring-2">
-            {reading ? "Reading report?" : "Upload BMI report (PDF)"}
-            <input type="file" accept=".pdf,application/pdf" disabled={reading || submitting}
-              className="absolute inset-0 w-full cursor-pointer opacity-0"
-              onChange={event => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = "";
-                if (file) void upload(file);
-              }} />
-          </label>
-          <p className="mt-2 text-sm text-white/65">Choose your latest SavvyProMax report or enter the values below. The PDF stays on your device.</p>
+          <div className="mt-5 rounded-2xl border border-zenith-400/30 bg-zenith-400/5 p-3">
+            <label className="relative flex min-h-16 cursor-pointer bg-zenith-400 items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-amber-200 to-zenith-400 px-3 py-3 text-black shadow-lg shadow-black/20 focus-within:ring-2 focus-within:ring-white">
+              {reading ? <LoaderCircle className="animate-spin" /> : <FileUp size={26} />}
+              <span className="leading-tight">
+                <span className="block text-base font-black">{reading ? "Reading report…" : "Upload BMI Report"}</span>
+                <span className="text-xs font-medium">Choose PDF or photo</span>
+              </span>
+              <input type="file" aria-label="Upload BMI Report" accept="application/pdf,.pdf,image/*" disabled={reading || submitting}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={chooseFile} />
+            </label>
+            <label className="relative mt-2 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-zenith-400/40 text-sm font-bold text-zenith-400 focus-within:ring-2">
+              <Camera size={18} /> Take a Photo
+              <input type="file" aria-label="Take a Photo" accept="image/*" capture="environment" disabled={reading || submitting}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={chooseFile} />
+            </label>
+            <p className="mt-3 text-xs leading-relaxed text-white/70">Include the full SavvyProMax report and test date. Your file stays on this device.</p>
+          </div>
           <p role="status" className="mt-2 text-sm text-amber-200">{notice}</p>
           <fieldset disabled={reading} className="mt-5 grid gap-4 sm:grid-cols-2">
             <Input label="BMI Test Date" type="date" value={bmi.assessmentDate} max={today} onChange={(v) => { setBmi({ ...bmi, assessmentDate: v }); if (!updateMode) setStartDate(v); }} />
@@ -189,5 +243,5 @@ function Input(props: { label: string; value: string; onChange: (value: string) 
 }
 
 function GoalCard(props: { selected: boolean; icon: ReactNode; title: string; text: string; onClick: () => void }) {
-  return <button type="button" onClick={props.onClick} className={`min-h-32 rounded-2xl border p-4 text-left ${props.selected ? "border-zenith-400 bg-zenith-400/10" : "border-white/10 bg-black/20"}`}><span className="text-zenith-300">{props.icon}</span><b className="mt-3 block">{props.title}</b><span className="mt-1 block text-sm text-white/55">{props.text}</span></button>;
+  return <button type="button" onClick={props.onClick} className={`min-h-32 rounded-2xl border p-4 text-left ${props.selected ? "border-zenith-400 bg-zenith-400/10" : "border-white/10 bg-black/20"}`}><span className="text-zenith-400">{props.icon}</span><b className="mt-3 block">{props.title}</b><span className="mt-1 block text-sm text-white/55">{props.text}</span></button>;
 }
