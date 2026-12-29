@@ -7,6 +7,7 @@ from pathlib import Path
 import plistlib
 p=Path('output/ios-widget-qa')
 source=Path('ios/App/ZenithWidget/ZenithWidget.swift').read_text().split('@main\nstruct ZenithWidgets')[0]
+source=source[:source.index('struct ZenithFitnessWidget: Widget')] + source[source.index('struct CalorieView: View'):source.index('struct ZenithCalorieWidget: Widget')]
 source=source.replace('@Environment(\\.widgetFamily) private var family', 'let family: WidgetFamily')
 (p/'WidgetViews.swift').write_text(source)
 (p/'Preview.app/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier':'com.zenithfitness.widgetpreview','CFBundleExecutable':'Preview','CFBundlePackageType':'APPL','CFBundleName':'Widget Preview','CFBundleVersion':'1','CFBundleShortVersionString':'1','UILaunchScreen':{},'LSRequiresIPhoneOS':True}))
