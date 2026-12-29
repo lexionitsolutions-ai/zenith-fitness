@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 type Snapshot = Awaited<ReturnType<typeof import("@/services/fitness-target.service").getFitnessTarget>>;
 type GoalType = "WEIGHT_LOSS" | "MUSCLE_GAIN";
 
-const today = new Date().toISOString().slice(0, 10);
+const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
 const emptyBmi = { assessmentDate: today, weightKg: "", skeletalMuscleMassKg: "", fatMassKg: "", bodyFatPercentage: "" };
 const label = (goal: GoalType) => (goal === "WEIGHT_LOSS" ? "Weight Loss" : "Muscle Gain");
 
@@ -26,12 +26,40 @@ export function SetTargetClient({ initialData }: { initialData: Snapshot }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState<Snapshot & { rewardAwarded?: boolean }>();
+  const [reading, setReading] = useState(false);
+  const [notice, setNotice] = useState("");
+  async function upload(file: File) {
+    setReading(true);
+    setNotice("");
+    setError("");
+    setBmi({ ...emptyBmi, assessmentDate: "" });
+    try {
+      const { readReport } = await import("@/lib/bmi-report");
+      const values = await readReport(file);
+      if (values.assessmentDate > today) {
+        setNotice("This test date is in the future. Please check your report.");
+        return;
+      }
+      if (updateMode && initialData.target && values.assessmentDate <= initialData.target.latest.assessmentDate) {
+        setNotice("Please choose a report newer than " + initialData.target.latest.assessmentDate + ".");
+        return;
+      }
+      setBmi(values);
+      if (!updateMode) setStartDate(values.assessmentDate);
+      setNotice(updateMode ? "Check the new readings below, then save your progress." : "Check the readings below, then choose your target.");
+    } catch {
+      setNotice("Could not verify all five fields. Choose a SavvyProMax PDF or enter the values manually.");
+    } finally {
+      setReading(false);
+    }
+  }
   const activeTarget = initialData.target;
 
   const goalCurrent = useMemo(() => goalType === "WEIGHT_LOSS" ? Number(bmi.weightKg) : Number(bmi.skeletalMuscleMassKg), [bmi, goalType]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (reading || submitting) return;
     setError("");
     setSubmitting(true);
     const body = updateMode
@@ -103,13 +131,25 @@ export function SetTargetClient({ initialData }: { initialData: Snapshot }) {
       <form onSubmit={submit} className="mt-8 space-y-6">
         <section className="rounded-3xl border border-white/10 bg-white/[.04] p-5">
           <h1 className="text-2xl font-black">{updateMode ? "Update Your BMI Progress" : "Your Current BMI Report"}</h1>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <label className="relative mt-4 inline-flex min-h-12 cursor-pointer items-center rounded-xl border border-zenith-400/60 px-4 font-bold text-zenith-300 focus-within:ring-2">
+            {reading ? "Reading report?" : "Upload BMI report (PDF)"}
+            <input type="file" accept=".pdf,application/pdf" disabled={reading || submitting}
+              className="absolute inset-0 w-full cursor-pointer opacity-0"
+              onChange={event => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) void upload(file);
+              }} />
+          </label>
+          <p className="mt-2 text-sm text-white/65">Choose your latest SavvyProMax report or enter the values below. The PDF stays on your device.</p>
+          <p role="status" className="mt-2 text-sm text-amber-200">{notice}</p>
+          <fieldset disabled={reading} className="mt-5 grid gap-4 sm:grid-cols-2">
             <Input label="BMI Test Date" type="date" value={bmi.assessmentDate} max={today} onChange={(v) => { setBmi({ ...bmi, assessmentDate: v }); if (!updateMode) setStartDate(v); }} />
             <Input label="Current Weight (kg)" value={bmi.weightKg} onChange={(v) => setBmi({ ...bmi, weightKg: v })} />
             <Input label="Skeletal Muscle Mass (kg)" value={bmi.skeletalMuscleMassKg} onChange={(v) => setBmi({ ...bmi, skeletalMuscleMassKg: v })} />
             <Input label="Fat Mass (kg)" value={bmi.fatMassKg} onChange={(v) => setBmi({ ...bmi, fatMassKg: v })} />
             <Input label="Body Fat (%)" value={bmi.bodyFatPercentage} onChange={(v) => setBmi({ ...bmi, bodyFatPercentage: v })} />
-          </div>
+          </fieldset>
         </section>
 
         {!updateMode && (
@@ -121,7 +161,7 @@ export function SetTargetClient({ initialData }: { initialData: Snapshot }) {
             </div>
             <div className="mt-5 rounded-2xl bg-black/25 p-4">
               <p className="text-sm text-white/45">{goalType === "WEIGHT_LOSS" ? "Current Weight" : "Current Muscle Mass"}</p>
-              <b>{Number.isFinite(goalCurrent) && goalCurrent > 0 ? goalCurrent.toFixed(1) : "--"} kg</b>
+              <b>{Number.isFinite(goalCurrent) && goalCurrent > 0 ? goalCurrent.toFixed(2) : "--"} kg</b>
               <p className="text-xs text-white/45">As per BMI Report</p>
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -134,7 +174,7 @@ export function SetTargetClient({ initialData }: { initialData: Snapshot }) {
 
         {activeTarget && updateMode && <p className="text-sm text-white/55">Active target: <b>{label(activeTarget.goalType)}</b></p>}
         {error && <p className="rounded-2xl border border-red-400/25 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
-        <button disabled={submitting} className="min-h-12 w-full rounded-2xl bg-zenith-400 px-5 font-black text-black disabled:opacity-60">{submitting ? "Saving..." : updateMode ? "Save BMI & Check Progress" : "Set My Target"}</button>
+        <button disabled={submitting || reading} className="min-h-12 w-full rounded-2xl bg-zenith-400 px-5 font-black text-black disabled:opacity-60">{submitting ? "Saving..." : updateMode ? "Save BMI & Check Progress" : "Set My Target"}</button>
       </form>
     </Shell>
   );
@@ -145,7 +185,7 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 function Input(props: { label: string; value: string; onChange: (value: string) => void; type?: string; min?: string; max?: string }) {
-  return <label className="block text-sm"><span className="font-bold">{props.label}</span><input required inputMode={props.type === "date" ? undefined : "decimal"} type={props.type ?? "number"} step={props.type === "date" ? undefined : "0.1"} min={props.min} max={props.max} value={props.value} onChange={(event) => props.onChange(event.target.value)} className="mt-2 min-h-12 w-full rounded-2xl border border-white/10 bg-black/30 px-4 outline-none focus:border-zenith-400" /><span className="mt-1 block text-xs text-white/40">As per BMI Report</span></label>;
+  return <label className="block text-sm"><span className="font-bold">{props.label}</span><input required inputMode={props.type === "date" ? undefined : "decimal"} type={props.type ?? "number"} step={props.type === "date" ? undefined : "0.01"} min={props.min} max={props.max} value={props.value} onChange={(event) => props.onChange(event.target.value)} className="mt-2 min-h-12 w-full rounded-2xl border border-white/10 bg-black/30 px-4 outline-none focus:border-zenith-400" /><span className="mt-1 block text-xs text-white/40">As per BMI Report</span></label>;
 }
 
 function GoalCard(props: { selected: boolean; icon: ReactNode; title: string; text: string; onClick: () => void }) {

@@ -1,6 +1,6 @@
 ﻿"use client";
 import { useEffect, useState } from "react";
-import { Download, Share } from "lucide-react";
+import { Download } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import type { DietPlan } from "@/lib/diet-plan";
 import { dietDocument } from "@/lib/diet-pdf";
@@ -23,153 +23,77 @@ async function logo() {
   return dataURL(await res.blob());
 }
 
-function SaveOptions({ file }: { file: File }) {
-  const [url, setUrl] = useState("");
-  const [failed, setFailed] = useState(false);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    const link = URL.createObjectURL(file);
-    setUrl(link);
-    return () => URL.revokeObjectURL(link);
-  }, [file]);
-  let supported = false;
-  try {
-    supported =
-      typeof navigator.share === "function" &&
-      navigator.canShare?.({ files: [file] }) === true;
-  } catch {
-    /* Some webviews reject file capability checks. */
-  }
-  const ios = Capacitor.getPlatform() === "ios";
-  async function share() {
-    // A new tap supplies user activation after PDF generation or a native failure.
-    try {
-      await navigator.share({ files: [file], title: "Zenith Diet Plan" });
-    } catch (error) {
-      if ((error as Error)?.name !== "AbortError") setFailed(true);
-    }
-  }
-  const link = window.location.origin + "/diet-consultation";
-  return (
-    <div className="max-w-sm space-y-2" role="status">
-      {supported && (
-        <>
-          <button type="button" onClick={share} className={button}>
-            <Share size={16} />
-            Share PDF
-          </button>
-          <p className="text-sm text-amber-100">
-            {ios
-              ? "Choose Save to Files in the share menu."
-              : "Choose where to save your PDF."}
-          </p>
-        </>
-      )}
-      {url && (
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          download={filename}
-          className={
-            supported ? "block py-2 text-sm text-amber-200 underline" : button
-          }
-        >
-          Open PDF
-        </a>
-      )}
-      {ios && (
-        <details open={!supported || failed} className="text-sm text-white/80">
-          <summary>Save using Safari</summary>
-          <p className="mt-2">
-            Open this link in Safari, sign in and tap Download PDF. Use Share →
-            Save to Files.
-          </p>
-          <p className="my-2 select-all break-all">{link}</p>
-          <button
-            type="button"
-            className="text-amber-200 underline"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(link);
-                setCopied(true);
-              } catch {
-                setCopied(false);
-              }
-            }}
-          >
-            {copied ? "Link copied" : "Copy Diet link"}
-          </button>
-        </details>
-      )}
-    </div>
+
+async function prepare(plan: DietPlan) {
+  const [pdf, fonts, image] = await Promise.all([
+    import("pdfmake/build/pdfmake"),
+    import("pdfmake/build/vfs_fonts"),
+    logo(),
+  ]);
+  const doc = pdf.default.createPdf(
+    dietDocument(plan, image), undefined, undefined,
+    fonts.default as unknown as Record<string, string>,
   );
+  const blob = await new Promise<Blob>((resolve) => doc.getBlob(resolve));
+  return new File([blob], filename, { type: "application/pdf" });
 }
+
 export function DownloadPlan({ plan }: { plan: DietPlan }) {
-  const [busy, setBusy] = useState(false),
-    [message, setMessage] = useState("");
-  const [prepared, setPrepared] = useState<{
-    plan: DietPlan;
-    file: File;
-  } | null>(null);
-  async function download() {
-    setBusy(true);
+  const [ready, setReady] = useState<{ plan: DietPlan; file: File }>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [attempt, retry] = useState(0);
+  // Web Share requires a fresh user gesture, so finish rendering before the tap.
+  useEffect(() => {
+    let active = true;
     setMessage("");
+    setReady(undefined);
+    prepare(plan).then(file => {
+      if (active) setReady({ plan, file });
+    }).catch(() => {
+      if (active) setMessage("Could not prepare the PDF. Tap to retry.");
+    });
+    return () => { active = false; };
+  }, [plan, attempt]);
+
+  const file = ready?.plan === plan ? ready.file : undefined;
+  async function download() {
+    if (!file) { retry(n => n + 1); return; }
+    setMessage("");
+    setBusy(true);
     try {
-      const [pdf, fonts, image] = await Promise.all([
-        import("pdfmake/build/pdfmake"),
-        import("pdfmake/build/vfs_fonts"),
-        logo(),
-      ]);
-      const doc = pdf.default.createPdf(
-        dietDocument(plan, image),
-        undefined,
-        undefined,
-        fonts.default as unknown as Record<string, string>,
-      );
-      if (!Capacitor.isNativePlatform()) {
-        await new Promise<void>((resolve) => doc.download(filename, resolve));
+      try {
+        if (navigator.share && navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file], title: "Zenith Diet Plan" });
+          return;
+        }
+      } catch (error) {
+        if ((error as Error)?.name === "AbortError") return;
+      }
+      if (Capacitor.isNativePlatform()) {
+        const { ZenithSteps } = await import("@/lib/steps/native");
+        const encoded = await dataURL(file);
+        await ZenithSteps.saveDietPdf({base64: encoded.slice(encoded.indexOf(",") + 1)});
         return;
       }
-      const blob = await new Promise<Blob>((resolve) => doc.getBlob(resolve));
-      try {
-        const { ZenithSteps } = await import("@/lib/steps/native");
-        const encoded = await dataURL(blob);
-        await ZenithSteps.saveDietPdf({
-          base64: encoded.slice(encoded.indexOf(",") + 1),
-        });
-      } catch {
-        // Installed shells may predate saveDietPdf. Keep this file only in memory.
-        setPrepared({
-          plan,
-          file: new File([blob], filename, { type: "application/pdf" }),
-        });
-      }
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = filename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     } catch {
-      setMessage(
-        "Could not prepare the PDF. Check your connection and try again.",
-      );
+      setMessage("Could not share this PDF. Please try again or open your diet plan in a browser.");
     } finally {
       setBusy(false);
     }
   }
-  if (prepared?.plan === plan) return <SaveOptions file={prepared.file} />;
   return (
     <div>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={download}
-        className={button}
-      >
+      <button type="button" disabled={busy || (!file && !message)} onClick={download} className={button}>
         <Download size={16} />
-        {busy ? "Preparing…" : "Download PDF"}
+        {file ? "Download PDF" : message ? "Retry PDF" : "Preparing PDF?"}
       </button>
-      {message && (
-        <p role="alert" className="text-sm text-amber-100">
-          {message}
-        </p>
-      )}
+      {message && <p role="alert" className="text-sm text-amber-100">{message}</p>}
     </div>
   );
 }

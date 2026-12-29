@@ -233,6 +233,8 @@ export async function addBmiAssessment(memberId: string, input: unknown) {
   assertNotFuture(assessmentDate, "BMI Test Date");
   const active = await findActiveTarget(memberId);
   if (!active) throw new AppError("TARGET_NOT_FOUND", "Set a target before adding BMI progress.", 404);
+  if (active.bmiAssessments.some(item => item.assessmentDate >= assessmentDate))
+    throw new AppError("OLD_ASSESSMENT", "Choose a BMI test newer than your last saved report.", 400);
   const nextNumber = Math.max(0, ...active.bmiAssessments.map((item) => item.assessmentNumber)) + 1;
   await prisma.bmiAssessment.create({ data: { memberId, fitnessTargetId: active.id, assessmentNumber: nextNumber, assessmentDate, ...bmiValues } });
   const refreshed = await findActiveTarget(memberId);

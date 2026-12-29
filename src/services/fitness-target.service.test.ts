@@ -74,3 +74,9 @@ describe("staff progress summary", () => {
     expect(await getStaffMemberProgressList()).toEqual([]);
   });
 });
+
+it.each(["2026-09-09", "2026-09-08"])("rejects duplicate or stale BMI dates %s", async assessmentDate => {
+  database.memberFitnessTarget.findFirst.mockResolvedValueOnce(savedTarget());
+  await expect(addBmiAssessment("member", { assessmentDate, weightKg: 72, skeletalMuscleMassKg: 30, fatMassKg: 14, bodyFatPercentage: 19 })).rejects.toThrow(/newer/);
+  expect(database.bmiAssessment.create).not.toHaveBeenCalled();
+});
