@@ -1,14 +1,11 @@
 ﻿import { getSession } from "@/lib/auth/session";
-import { prisma } from "@/lib/database/prisma";
+import { consultationProfile } from "@/services/diet-request";
 export async function GET() {
   const s = await getSession();
   const active =
     s?.role === "MEMBER" &&
     s.memberId &&
-    (await prisma.ptPlan.findFirst({
-      where: { memberId: s.memberId, endedAt: null },
-      select: { id: true },
-    }));
+    (await consultationProfile(s.memberId))?.active;
   return Response.json(Boolean(active), {
     headers: { "Cache-Control": "private, no-store" },
   });

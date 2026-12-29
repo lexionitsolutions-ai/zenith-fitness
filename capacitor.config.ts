@@ -1,11 +1,15 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
+const productionUrl = "https://zenith-fitness-theta.vercel.app";
+const url = process.env.CAPACITOR_SERVER_URL ?? productionUrl;
+
 const config: CapacitorConfig = {
   appId: "com.zenithfitness.app",
   appName: "Zenith Fitness",
   webDir: "public",
   server: {
-    url: process.env.CAPACITOR_SERVER_URL ?? "https://zenith-fitness-theta.vercel.app",
+    url,
+    errorPath: url === productionUrl ? "startup-error.html" : undefined,
     cleartext: false,
     androidScheme: "https",
   },

@@ -74,6 +74,43 @@ async function HomeDiet({
   );
 }
 
+import { calorieSnapshot } from "@/services/calorie-log";
+async function Calories({ memberId }: { memberId: string }) {
+  const snapshot = await calorieSnapshot(memberId).catch(() => null);
+  if (!snapshot) return null;
+  const { calories, calorieTarget: goal, caloriesPending } = snapshot;
+  return (
+    <section className="rounded-3xl border border-amber-200/25 bg-[#10201b] p-5 lg:col-span-2">
+      <p className="text-xs font-bold uppercase tracking-widest text-amber-200">
+        Daily calories
+      </p>
+      <h2 className="mt-2 text-3xl font-bold">
+        {calories}
+        {goal ? " / " + goal : ""} kcal
+      </h2>
+      {goal > 0 && (
+        <progress
+          className="my-2 h-2 w-full accent-amber-300"
+          value={Math.min(calories, goal)}
+          max={goal}
+        />
+      )}
+      <p className="text-sm text-white/70">
+        {caloriesPending
+          ? "Some estimates pending"
+          : goal
+            ? Math.abs(goal - calories) +
+              " kcal " +
+              (calories > goal ? "over target" : "remaining")
+            : "Your target will appear with your diet plan."}
+      </p>
+      <div className="mt-4 flex gap-4 font-bold text-amber-200">
+        <a href="/diet-logging#log-meal">+ Log meal</a>
+        <a href="/diet-logging?voice=1#log-meal">Voice log</a>
+      </div>
+    </section>
+  );
+}
 async function MemberDashboard({ memberId }: { memberId: string }) {
   try {
     const data = await getDashboard(memberId);
@@ -81,6 +118,11 @@ async function MemberDashboard({ memberId }: { memberId: string }) {
       <div className="member-dashboard">
         <Dashboard
           data={data}
+          calories={
+            data.membership?.status === "ACTIVE" && (
+              <Calories memberId={memberId} />
+            )
+          }
           diet={
             data.member.inquiry && (
               <HomeDiet memberId={memberId} name={data.member.name} />

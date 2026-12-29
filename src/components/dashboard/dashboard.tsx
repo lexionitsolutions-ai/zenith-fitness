@@ -63,7 +63,7 @@ function FitnessTargetCard({ data }: { data: Data["fitnessTarget"] }) {
   );
 }
 
-export function Dashboard({ data, diet }: { data: Data; diet?: React.ReactNode }) {
+export function Dashboard({ data, diet, calories }: { data: Data; diet?: React.ReactNode; calories?: React.ReactNode }) {
   const router = useRouter();
   const membership = data.membership;
   const alerts = data.alerts.filter(alert => alert.type !== "PAYMENT_PENDING").map(alert => {
@@ -119,6 +119,7 @@ export function Dashboard({ data, diet }: { data: Data; diet?: React.ReactNode }
           )}
         </article>
         {diet}
+        {calories}
         <ZeeStreakCard memberName={data.member.name} currentStreak={data.currentStreak} streakExpiresAt={data.streakExpiresAt} streakExpiresSoon={data.streakExpiresSoon} streakBusinessDate={data.streakBusinessDate} />
         <StepCounterCard memberName={data.member.name} />
       </section>

@@ -67,7 +67,7 @@ public class ZenithStepsPlugin extends Plugin {
             if (!"https".equals(server.getScheme()) || server.getHost() == null) throw new Exception("HTTPS server required");
             String origin = "https://" + server.getRawAuthority();
             store().configure(member, origin);
-            ContextCompat.startForegroundService(getContext(), new Intent(getContext(), StepTrackingService.class));
+            getContext().startService(new Intent(getContext(), StepTrackingService.class));
             call.resolve(state());
         } catch (Exception error) { call.reject("Could not start the step counter. Reopen Zenith and try again."); }
     }
@@ -75,6 +75,14 @@ public class ZenithStepsPlugin extends Plugin {
         store().stop();
         getContext().stopService(new Intent(getContext(), StepTrackingService.class));
         call.resolve();
+    }
+    @Override protected void handleOnPause() {
+        getContext().stopService(new Intent(getContext(), StepTrackingService.class));
+    }
+    @Override protected void handleOnResume() {
+        if (store().enabled() && available() && StepTrackingService.permitted(getContext())) {
+            getContext().startService(new Intent(getContext(), StepTrackingService.class));
+        }
     }
     private byte[] image(PluginCall call) throws Exception {
         String base64 = call.getString("base64", "");

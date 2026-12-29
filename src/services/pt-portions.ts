@@ -2,7 +2,7 @@
 export const foods: [string, number, number][] = [
   ["chapati roti rotis chapatis phulka poli चपाती रोटी", 300, 35],
   ["bhakri भाकरी", 260, 70],
-  ["dal daal varan आमटी डाळ दाल", 105, 150],
+  ["dal daal varan amti आमटी डाळ दाल", 105, 150],
   ["rice bhat bhaat भात चावल", 130, 150],
   ["poha pohe पोहे", 150, 150],
   ["sabji sabzi bhaji भाजी सब्जी", 100, 150],

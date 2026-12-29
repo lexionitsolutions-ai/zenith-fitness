@@ -1,9 +1,16 @@
 "use server";
+import { intake } from "@/services/calorie-log";
+import { today } from "@/app/diet-logging/dates";
 import { Prisma } from "@prisma/client";
+import {
+  rememberInquiryDevice,
+  recognizesInquiryDevice,
+} from "@/lib/auth/inquiry-device";
 import bcrypt from "bcryptjs";
 import { createSession } from "@/lib/auth/session";
 import { normalizeIndianMobile } from "@/lib/utils/normalization";
 import { sendPendingNotifications } from "@/services/notification.service";
+import { GOOGLE_APPS_SCRIPT_URL } from "@/lib/diet-export";
 import { after } from "next/server";
 import { requireActiveRole } from "@/lib/auth/authorize";
 import { prisma } from "@/lib/database/prisma";
@@ -15,6 +22,7 @@ import { z } from "zod";
 function refresh() {
   for (const path of [
     "/dashboard",
+    "/staff/pt-diet",
     "/diet-consultation",
     "/diet-logging",
     "/admin/diet-plan",
@@ -50,6 +58,30 @@ export async function sendDiet(_: string, form: FormData) {
     const changed =
       await tx.$executeRaw`UPDATE zenith_app."DietConsultation" d SET plan=${prepared.text},"sentAt"=NOW(),"sentBy"=${userId}::uuid FROM zenith_app."Member" m WHERE d.id=${request.id}::uuid AND d."sentAt" IS NULL AND d."memberId"=m.id AND m."admissionId"=${request.admissionId}`;
     if (!changed) return null;
+    const kcal = intake(prepared.text);
+    if (kcal) {
+      const log = await tx.ptPlan.findFirst({
+        where: {
+          endedAt: null,
+          trainerId: { not: null },
+          member: { admissionId: request.admissionId },
+        },
+        select: { id: true, targets: { orderBy: { day: "desc" }, take: 1 } },
+      });
+      if (log) {
+        const day = today();
+        await tx.ptTarget.upsert({
+          where: { planId_day: { planId: log.id, day } },
+          create: {
+            planId: log.id,
+            day,
+            kcal,
+            goal: log.targets[0]?.goal ?? "Diet plan",
+          },
+          update: { kcal },
+        });
+      }
+    }
     const device = await tx.pushDevice.findFirst({
       where: {
         isActive: true,
@@ -135,7 +167,6 @@ function validateAnswers(data: FormData) {
 }
 
 export async function registerInquiry(data: FormData) {
-  const password = data.get("password");
   data.delete("password");
   const { answers, error } = validateAnswers(data);
   if (!answers) return { error };
@@ -150,17 +181,6 @@ export async function registerInquiry(data: FormData) {
     area.length > 150
   )
     return { error: "Check your name and area in Kolhapur." };
-  if (
-    typeof password !== "string" ||
-    password.length < 8 ||
-    Buffer.byteLength(password) > 72 ||
-    !/[a-z]/i.test(password) ||
-    !/\d/.test(password)
-  )
-    return {
-      error:
-        "Use a password with at least 8 characters, a letter and a number (maximum 72 bytes).",
-    };
   const duplicate = {
     error:
       "This number is already registered. Sign in or contact Zenith Fitness for help.",
@@ -173,7 +193,7 @@ export async function registerInquiry(data: FormData) {
     (await prisma.user.findUnique({ where: { mobileNumber: mobile } }))
   )
     return duplicate;
-  const pinHash = await bcrypt.hash(password, 12);
+  const pinHash = await bcrypt.hash(crypto.randomUUID(), 12);
   try {
     const user = await prisma.$transaction(async (tx) => {
       // The existing unique admission column requires a value. Reuse the internal
@@ -202,6 +222,27 @@ export async function registerInquiry(data: FormData) {
       await tx.$executeRaw`INSERT INTO zenith_app."DietConsultation" ("memberId", answers) VALUES (${account.memberId}::uuid, ${JSON.stringify(answers)}::jsonb)`;
       return account;
     });
+    // Keep the export alive after the redirect without delaying sign-in.
+    after(async () => {
+      try {
+        const response = await fetch(GOOGLE_APPS_SCRIPT_URL, {
+          method: "POST",
+          body: new URLSearchParams(answers),
+          signal: AbortSignal.timeout(20000),
+        });
+        if (
+          !response.ok ||
+          response.headers.get("content-type")?.includes("text/html")
+        )
+          console.error(
+            "Free diet Sheets export returned an unexpected response",
+            response.status,
+          );
+      } catch {
+        console.error("Free diet Sheets export failed");
+      }
+    });
+    await rememberInquiryDevice(user);
     await createSession({
       userId: user.id,
       memberId: user.memberId,
@@ -217,4 +258,50 @@ export async function registerInquiry(data: FormData) {
       return duplicate;
     throw cause;
   }
+}
+
+export async function signInInquiry(data: FormData) {
+  const mobileNumber = normalizeIndianMobile(data.get("mobile"));
+  if (!mobileNumber)
+    return { error: "Enter your registered 10-digit mobile number." };
+  const account = await prisma.user.findUnique({
+    where: { mobileNumber },
+    select: {
+      id: true,
+      memberId: true,
+      mobileNumber: true,
+      pinHash: true,
+      role: true,
+      isActive: true,
+      mustChangePassword: true,
+      lockedUntil: true,
+      member: { select: { admissionId: true } },
+    },
+  });
+  if (
+    !account ||
+    !account.isActive ||
+    account.role !== "MEMBER" ||
+    !account.memberId ||
+    !account.member?.admissionId.startsWith("inquiry:") ||
+    account.mustChangePassword ||
+    (account.lockedUntil && account.lockedUntil > new Date()) ||
+    !(await recognizesInquiryDevice(account))
+  )
+    return {
+      error:
+        "Check your number and use the app or browser where you registered. For access on a new device, call Zenith Fitness at 9272112745.",
+    };
+  await prisma.user.update({
+    where: { id: account.id },
+    data: { lastLoginAt: new Date(), failedLoginCount: 0, lockedUntil: null },
+  });
+  await rememberInquiryDevice(account);
+  await createSession({
+    userId: account.id,
+    memberId: account.memberId,
+    role: "MEMBER",
+    onboardingRequired: false,
+  });
+  return { error: "" };
 }

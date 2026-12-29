@@ -56,7 +56,7 @@ export function parsePlan(text: string) {
     lines;
   const target =
     value(
-      "(?:(?:starting|initial) )?(?:daily )?calorie target|target calories|daily calorie intake",
+      "(?:(?:starting|initial) )?(?:daily )?calorie target|target calories|(?:target |daily |target daily )?calorie intake",
     ) || value("total calories", macro);
   const maintenance = value("(?:estimated )?maintenance calories");
   const macros = [

@@ -1,0 +1,31 @@
+// Capacitor's generated files are ignored by Git and absent in fresh worktrees.
+// Fail the build instead of shipping a wrapper that loads https://localhost.
+def verifyRuntimeAssets = tasks.register('verifyRuntimeAssets') {
+    doLast {
+        def assets = file('src/main/assets')
+        def required = ['capacitor.config.json', 'capacitor.plugins.json',
+                        'public/startup-error.html', 'public/cordova.js', 'public/cordova_plugins.js']
+        required.each { name ->
+            if (!new File(assets, name).isFile()) {
+                throw new GradleException("Missing Capacitor runtime asset ${name}. Run node node_modules/@capacitor/cli/bin/capacitor sync android from the app root before building.")
+            }
+        }
+        def parser = new groovy.json.JsonSlurper()
+        def config = parser.parse(new File(assets, 'capacitor.config.json'))
+        if (config.server?.errorPath != 'startup-error.html') {
+            throw new GradleException('Run Capacitor sync android to include startup recovery.')
+        }
+        if (config.appId != 'com.zenithfitness.app' ||
+            config.server?.url != 'https://zenith-fitness-theta.vercel.app') {
+            throw new GradleException('Capacitor configuration must point to the Zenith production HTTPS app.')
+        }
+        def plugins = parser.parse(new File(assets, 'capacitor.plugins.json'))
+        if (!plugins.any { it.pkg == '@capacitor/push-notifications' }) {
+            throw new GradleException('Push Notifications is missing from the Capacitor plugin registry. Run Capacitor sync.')
+        }
+        if (!file('google-services.json').isFile()) {
+            throw new GradleException('Missing app/google-services.json. Restore the Zenith Firebase Android configuration before building.')
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn verifyRuntimeAssets }

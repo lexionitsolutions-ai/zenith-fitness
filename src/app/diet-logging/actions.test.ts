@@ -1,3 +1,4 @@
+vi.mock("@/services/calorie-log",()=>({loggingAccess:async()=>({pt:true,id:"plan",kcal:0})}));
 vi.mock("@/services/pt-custom", () => ({ customFoods: async () => [] }));
 import { it, expect, vi, beforeEach } from "vitest";
 import { save } from "./actions";

@@ -2,11 +2,20 @@ import { beforeEach, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
   appLoginAlias: { findUnique: vi.fn() },
   member: { findFirst: vi.fn() },
-  user: { findUnique: vi.fn(), create: vi.fn() },
+  user: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+  ptPlan: { findFirst: vi.fn() },
+  ptTarget: { upsert: vi.fn() },
   pushDevice: { findFirst: vi.fn() },
   notificationDelivery: { create: vi.fn() },
   $transaction: vi.fn(),
   $executeRaw: vi.fn(),
+}));
+const jar = vi.hoisted(() => new Map<string, string>());
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    set: (k: string, v: string) => jar.set(k, v),
+    get: (k: string) => ({ value: jar.get(k) }),
+  }),
 }));
 vi.mock("@/lib/database/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/auth/session", () => ({ createSession: vi.fn() }));
@@ -23,9 +32,11 @@ vi.mock("next/server", () => ({ after: (fn: () => Promise<void>) => fn() }));
 import { createSession } from "@/lib/auth/session";
 import { pendingRequest } from "@/services/diet-request";
 import { sendPendingNotifications } from "@/services/notification.service";
-import { registerInquiry, sendDiet } from "./actions";
+import { registerInquiry, signInInquiry, sendDiet } from "./actions";
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("OK")));
+  jar.clear();
   db.$transaction.mockImplementation((fn) => fn(db));
   db.user.create.mockResolvedValue({ id: "login", memberId: "profile" });
   db.$executeRaw.mockResolvedValue(1);
@@ -36,7 +47,6 @@ function demo() {
     fullName: "Demo Shah",
     mobileNumber: "9876500001",
     area: "Tarabai Park",
-    password: "DemoPass823",
     age: "30",
     gender: "Female",
     height: "165",
@@ -68,6 +78,13 @@ it("saves a private consultation without a gym number, active QR or membership",
   const answers = JSON.parse(db.$executeRaw.mock.calls[0][2]);
   expect(answers.area).toBe("Tarabai Park");
   expect(answers.password).toBeUndefined();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(fetch).mock.calls[0][0]).toMatch(
+    /^https:\/\/script.google.com\//,
+  );
+  const payload = vi.mocked(fetch).mock.calls[0][1]?.body as URLSearchParams;
+  expect(payload.get("area")).toBe("Tarabai Park");
+  expect(payload.has("password")).toBe(false);
   expect(createSession).toHaveBeenCalledWith({
     userId: "login",
     memberId: "profile",
@@ -109,10 +126,47 @@ it.each(["inquiry:profile", "ZF-DEMO"])(
       pushDeviceId: "phone",
       title: "Your diet plan is ready",
     });
-    expect(sendPendingNotifications).toHaveBeenCalledWith(1, [db.notificationDelivery.create.mock.calls[0][0].data.id]);
+    expect(sendPendingNotifications).toHaveBeenCalledWith(1, [
+      db.notificationDelivery.create.mock.calls[0][0].data.id,
+    ]);
     expect(db.$executeRaw.mock.calls[0][1]).not.toContain("inquiry:");
     db.$executeRaw.mockResolvedValue(0);
     await sendDiet("", form);
     expect(db.notificationDelivery.create).toHaveBeenCalledTimes(1);
   },
 );
+
+it("allows passwordless return only on the remembered browser for the matching inquiry", async () => {
+  const user = {
+    id: "login",
+    memberId: "profile",
+    member: { admissionId: "inquiry:profile" },
+    pinHash: "test-hash",
+    mobileNumber: "+919876500001",
+    role: "MEMBER",
+    isActive: true,
+  };
+  db.user.create.mockResolvedValue(user);
+  await registerInquiry(demo());
+  vi.mocked(createSession).mockClear();
+  const form = new FormData();
+  form.set("mobile", "9876500001");
+  for (const changed of [
+    { role: "ADMIN" },
+    { isActive: false },
+    { member: { admissionId: "ZF1" } },
+    { pinHash: "reset" },
+    { id: "other" },
+    { mustChangePassword: true },
+    { lockedUntil: new Date(Date.now() + 60000) },
+  ]) {
+    db.user.findUnique.mockResolvedValue({ ...user, ...changed });
+    expect((await signInInquiry(form)).error).toBeTruthy();
+  }
+  expect(createSession).not.toHaveBeenCalled();
+  db.user.findUnique.mockResolvedValue(user);
+  expect((await signInInquiry(form)).error).toBe("");
+  jar.clear();
+  expect((await signInInquiry(form)).error).toBeTruthy();
+  expect(createSession).toHaveBeenCalledTimes(1);
+});

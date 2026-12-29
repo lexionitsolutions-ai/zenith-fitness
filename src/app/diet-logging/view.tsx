@@ -1,6 +1,7 @@
 import { pendingJob, readable } from "@/services/pt-pending";
 import { RetryEstimate } from "./retry";
 import { available } from "@/services/pt-gemini";
+import { loggingAccess } from "@/services/calorie-log";
 import { FoodInput } from "./food-input";
 import { customFoods } from "@/services/pt-custom";
 import { prisma as db } from "@/lib/database/prisma";
@@ -69,8 +70,11 @@ export async function Diet({
   day?: string;
 }) {
   const now = today();
-  const p = await db.ptPlan.findFirst({
-    where: { ...where, endedAt: null },
+  const access =
+    "memberId" in where ? await loggingAccess(where.memberId) : null;
+  if (!trainer && !access) return <p>Active membership required.</p>;
+  const found = await db.ptPlan.findFirst({
+    where: { ...where, ...(access ? { id: access.id } : {}), endedAt: null },
     include: {
       member: {
         select: { fullName: true, admissionId: true, birthDate: true },
@@ -78,6 +82,20 @@ export async function Diet({
       targets: { orderBy: { day: "desc" } },
     },
   });
+  const p =
+    found ??
+    (access && !access.pt
+      ? {
+          id: access.id,
+          started: now,
+          member: {
+            birthDate: access.birthDate,
+            fullName: "",
+            admissionId: "",
+          },
+          targets: [],
+        }
+      : null);
   if (!p) return <p>No active PT assignment.</p>;
   const date =
     day &&
@@ -106,7 +124,13 @@ export async function Diet({
   const retry = pending[0];
   const ai = available(p.member.birthDate);
   const selected = meals.filter((m) => m.day === date);
-  const target = (d: string) => p.targets.find((t) => t.day <= d)!;
+  const target = (d: string) =>
+    d === now && access?.kcal
+      ? { goal: "Diet plan", kcal: access.kcal }
+      : (p.targets.find((t) => t.day <= d) ?? {
+          goal: "Daily intake",
+          kcal: 0,
+        });
   const totals = new Map<string, number>();
   for (const m of meals) totals.set(m.day, (totals.get(m.day) || 0) + m.kcal);
   const total = totals.get(date) || 0,
@@ -117,14 +141,18 @@ export async function Diet({
     "day=" +
     d;
   const color = (d: string) =>
-    pendingDays.has(d)
-      ? "bg-amber-500/10 text-amber-300"
-      : {
-          "No meals": "text-gray-400 bg-white/5",
-          "Over target": "text-red-300 bg-red-500/15",
-          "In progress": "text-amber-300 bg-amber-500/10",
-          "Within target": "text-green-300 bg-green-500/15",
-        }[status(totals.get(d) || 0, target(d).kcal, d === now, totals.has(d))];
+    !target(d).kcal
+      ? "bg-white/5 text-white/70"
+      : pendingDays.has(d)
+        ? "bg-amber-500/10 text-amber-300"
+        : {
+            "No meals": "text-gray-400 bg-white/5",
+            "Over target": "text-red-300 bg-red-500/15",
+            "In progress": "text-amber-300 bg-amber-500/10",
+            "Within target": "text-green-300 bg-green-500/15",
+          }[
+            status(totals.get(d) || 0, target(d).kcal, d === now, totals.has(d))
+          ];
   const planId = p.id;
   const custom = editable ? await customFoods() : [];
   function editor(meal?: (typeof meals)[number]) {
@@ -137,6 +165,7 @@ export async function Diet({
         <input type="hidden" name="day" value={date} />
         {meal && <input type="hidden" name="mealId" value={meal.id} />}
         <FoodInput
+          ai={ai}
           key={meal?.description}
           initial={meal?.description}
           custom={custom}
@@ -167,35 +196,40 @@ export async function Diet({
         </p>
         <h2 className="text-2xl font-bold">
           {pendingDays.has(date) && "So far · "}
-          {total} / {t.kcal} kcal
+          {total}
+          {t.kcal ? " / " + t.kcal : ""} kcal
         </h2>
-        <div className="h-2 overflow-hidden rounded-full bg-black/40">
-          <div
-            className={
-              pendingDays.has(date)
-                ? "h-full bg-amber-400"
-                : total > t.kcal
-                  ? "h-full bg-red-400"
-                  : "h-full bg-green-400"
-            }
-            style={{ width: Math.min(100, (total / t.kcal) * 100) + "%" }}
-          />
-        </div>
-        <p className={"rounded-lg p-2 " + color(date)}>
-          {pendingDays.has(date) ? (
-            "Saved · Calorie total pending"
-          ) : (
-            <>
-              {status(total, t.kcal, date === now, selected.length > 0)} ·{" "}
-              {Math.abs(t.kcal - total)} kcal{" "}
-              {total > t.kcal
-                ? "over"
-                : date === now
-                  ? "remaining"
-                  : "below target"}
-            </>
-          )}
-        </p>
+        {t.kcal > 0 && (
+          <>
+            <div className="h-2 overflow-hidden rounded-full bg-black/40">
+              <div
+                className={
+                  pendingDays.has(date)
+                    ? "h-full bg-amber-400"
+                    : total > t.kcal
+                      ? "h-full bg-red-400"
+                      : "h-full bg-green-400"
+                }
+                style={{ width: Math.min(100, (total / t.kcal) * 100) + "%" }}
+              />
+            </div>
+            <p className={"rounded-lg p-2 " + color(date)}>
+              {pendingDays.has(date) ? (
+                "Saved · Calorie total pending"
+              ) : (
+                <>
+                  {status(total, t.kcal, date === now, selected.length > 0)} ·{" "}
+                  {Math.abs(t.kcal - total)} kcal{" "}
+                  {total > t.kcal
+                    ? "over"
+                    : date === now
+                      ? "remaining"
+                      : "below target"}
+                </>
+              )}
+            </p>
+          </>
+        )}
         <small>Estimated calories · Times in IST</small>
       </section>
       {selected.map((m, i) => (
@@ -239,14 +273,20 @@ export async function Diet({
         </article>
       ))}
       {editable && (
-        <section className={card}>
+        <section id="log-meal" className={card + " scroll-mt-24"}>
           <b>Meal {selected.length + 1}</b>
           <p className="text-sm text-white/70">
-            Add one food per row. Household portions are approximate. Your
-            trainer can see saved meals.{" "}
-            {available(p.member.birthDate) &&
-              "Unmatched food names go to Google Gemini for estimates, including later retries. Google may review these names. Enter foods only, without personal details."}
+            Log one food at a time. Enter the quantity in the first box (1 bowl)
+            and the food in the second (rice).
           </p>
+          <details className="text-xs text-white/60">
+            <summary>Meal privacy</summary>
+            {access?.pt
+              ? "Your assigned PT trainer can see these meals. "
+              : "Your meals are private from trainers. "}
+            {ai &&
+              "Google Gemini processes voice clips and unmatched foods, including retries. Google may review them. Leave out personal details."}
+          </details>
           {editor()}
         </section>
       )}

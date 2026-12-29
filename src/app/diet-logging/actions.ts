@@ -1,6 +1,7 @@
 "use server";
 import { prisma as db } from "@/lib/database/prisma";
 import { requireActiveRole } from "@/lib/auth/authorize";
+import { loggingAccess } from "@/services/calorie-log";
 import { customFoods } from "@/services/pt-custom";
 import { after } from "next/server";
 import { prepareMeal, pendingJob } from "@/services/pt-pending";
@@ -62,7 +63,11 @@ export async function save(_: string, f: FormData) {
       }
     } else {
       if (!actor.memberId) return "Member access required.";
+      const access = await loggingAccess(actor.memberId);
+      if (!access || access.id !== planId)
+        return "An active membership is required. Refresh your log.";
       const where = { id: planId, memberId: actor.memberId, endedAt: null };
+
       const id = String(f.get("mealId"));
       if (op === "delete") {
         await db.ptPlan.update({
@@ -83,6 +88,19 @@ export async function save(_: string, f: FormData) {
           return "Enter a food and a positive quantity in each row.";
         const data = { description, ...prepared };
         const pending = pendingJob(data.breakdown);
+        // Private logs use the member UUID and never acquire a trainer.
+        if (!access.pt)
+          await db.ptPlan.upsert({
+            where: { id: planId },
+            update: {},
+            create: { id: planId, memberId: actor.memberId, started: day },
+          });
+        if (access.kcal && !access.pt)
+          await db.ptTarget.upsert({
+            where: { planId_day: { planId, day } },
+            create: { planId, day, kcal: access.kcal, goal: "Diet plan" },
+            update: { kcal: access.kcal },
+          });
         const saved = await db.ptPlan.update({
           select: {
             id: true,
@@ -109,6 +127,7 @@ export async function save(_: string, f: FormData) {
       return "This member already has a trainer.";
     return "Unable to save. Check your connection and refresh before retrying.";
   }
+  revalidatePath("/dashboard");
   revalidatePath("/diet-consultation");
   revalidatePath("/diet-logging");
   revalidatePath("/staff/pt-diet");
@@ -117,7 +136,11 @@ export async function save(_: string, f: FormData) {
 
 export async function refreshEstimate(id: string, planId: string) {
   const actor = await requireActiveRole(["MEMBER", "STAFF"]);
-  if (actor.role === "MEMBER" && !actor.memberId) return;
+  if (
+    actor.role === "MEMBER" &&
+    (!actor.memberId || (await loggingAccess(actor.memberId))?.id !== planId)
+  )
+    return;
   const owner =
     actor.role === "MEMBER"
       ? { memberId: actor.memberId! }

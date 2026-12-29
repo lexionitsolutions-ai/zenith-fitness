@@ -33,7 +33,7 @@ export default async function Page({
             admissionId: true,
             id: true,
             fullName: true,
-            ptPlans: { where: { endedAt: null }, select: { id: true } },
+            ptPlans: { where: { endedAt: null, trainerId:{not:null} }, select: { id: true } },
           },
         })
       : [];

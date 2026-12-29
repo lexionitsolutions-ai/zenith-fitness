@@ -16,6 +16,7 @@ export function Form({
   const [message, action, busy] = useActionState(
     async (prev: string, data: FormData) => {
       const result = await save(prev, data);
+      if (result === "Saved") window.dispatchEvent(new Event("meal-saved"));
       if (result === "Saved" && op === "meal" && !data.has("mealId"))
         ref.current?.reset();
       return result;

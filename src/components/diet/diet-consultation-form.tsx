@@ -18,8 +18,7 @@ import {
   UserRound,
 } from "lucide-react";
 
-const GOOGLE_APPS_SCRIPT_URL =
-  "https://script.google.com/macros/s/AKfycbyES1_k08eR7bJkcXEDBG1IJQMa4op3TmH9ebg-Uu4_A4aSlK1wFyfuEhI4zQO3TbCi8w/exec";
+import { GOOGLE_APPS_SCRIPT_URL } from "@/lib/diet-export";
 const ZENITH_WHATSAPP_NUMBER = "919272112745";
 const PAID_CONSULTATION_WHATSAPP_NUMBER = "918999699811";
 const PAID_CONSULTATION_MESSAGE =
@@ -739,10 +738,7 @@ export function DietConsultationForm({
         />
       </Section>
 
-      {inquiry && <label className="block rounded-2xl bg-white/5 p-5">Create a password for future sign-ins
-        <input required type="password" autoComplete="new-password" name="password" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,72}" maxLength={72} className="my-2 block w-full rounded-xl border border-white/15 bg-black/20 p-3"/>
-        <small>Use at least 8 characters with a letter and a number. Your plan will be ready in 2–3 days.</small>
-      </label>}
+      {inquiry && <p className="text-sm text-white/70">Your plan will be ready in 2 to 3 days. You will stay signed in on this device. After signing out, use your number under Get Free Diet Plan to return.</p>}
       <div className="rounded-3xl border border-white/10 bg-[#10201b]/95 p-4 shadow-2xl sm:flex sm:items-center sm:justify-between">
         <p className="text-sm text-white/50">
           Fields marked required must be completed.

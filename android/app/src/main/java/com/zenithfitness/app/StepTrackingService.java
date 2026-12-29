@@ -36,7 +36,7 @@ public class StepTrackingService extends Service implements SensorEventListener 
     private boolean syncing;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (store.enabled()) { updateNotification(); sync(); handler.postDelayed(this, 30000); }
+            if (store.enabled()) { sync(); handler.postDelayed(this, 30000); }
         }
     };
 
@@ -48,37 +48,20 @@ public class StepTrackingService extends Service implements SensorEventListener 
         super.onCreate();
         store = new StepStore(this);
         sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
-        if (Build.VERSION.SDK_INT >= 26) {
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Daily step counter", NotificationManager.IMPORTANCE_LOW));
-        }
-    }
-
-    private Notification notification() {
-        Intent open = new Intent(this, MainActivity.class);
-        PendingIntent pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        return builder.setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("Zenith step counter")
-            .setContentText(String.format(java.util.Locale.US, "%,d steps today · Counting every day", store.steps()))
-            .setContentIntent(pending).setOngoing(true).setOnlyAlertOnce(true).build();
+        // Remove the old ongoing notice when upgrading from earlier builds.
+        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(NOTIFICATION);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (!store.enabled() || !permitted(this)) { stopSelf(); return START_NOT_STICKY; }
         try {
-            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);
-            else startForeground(NOTIFICATION, notification());
             Sensor counter = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
             if (counter == null) { stopSelf(); return START_NOT_STICKY; }
             if (!registered) registered = sensors.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL, 0);
             if (!registered) { stopSelf(); return START_NOT_STICKY; }
             handler.removeCallbacks(tick); handler.post(tick);
-            return START_STICKY;
+            return START_NOT_STICKY;
         } catch (SecurityException error) { stopSelf(); return START_NOT_STICKY; }
-    }
-
-    private void updateNotification() {
-        getSystemService(NotificationManager.class).notify(NOTIFICATION, notification());
     }
 
     private void sync() {

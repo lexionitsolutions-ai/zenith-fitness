@@ -22,7 +22,7 @@ export default async function Page({
     searchParams,
   ]);
   if (!profile) redirect("/membership");
-  const { member, eligible, pt } = profile;
+  const { member, eligible, active } = profile;
   return (
     <>
       <div className="app-topbar border-b border-white/10">
@@ -32,7 +32,7 @@ export default async function Page({
         </div>
       </div>
       <main className="safe-bottom native-scroll mx-auto min-h-dvh max-w-3xl space-y-7 px-4 pt-5">
-        {pt && (
+        {active && (
           <section className="space-y-4">
             <div className="flex items-center justify-between">
               <h1 className="text-2xl font-black">Diet Logging</h1>
@@ -66,7 +66,7 @@ export default async function Page({
           />
         </section>
       </main>
-      <MemberBottomNav active={pt ? "logging" : "diet"} />
+      <MemberBottomNav active={active ? "logging" : "diet"} />
     </>
   );
 }

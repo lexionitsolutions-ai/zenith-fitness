@@ -10,6 +10,7 @@ export async function consultationProfile(memberId: string) {
       admissionId: true,
       mobileNumber: true,
       gender: true,
+      birthDate: true,
       medicalHistory: true,
       managementMemberId: true,
       memberships: {
@@ -19,17 +20,19 @@ export async function consultationProfile(memberId: string) {
           endDate: true,
         },
       },
-      ptPlans: { where: { endedAt: null }, select: { id: true }, take: 1 },
+      ptPlans: {
+        where: { endedAt: null, trainerId: { not: null } },
+        select: { id: true },
+        take: 1,
+      },
     },
   });
   if (!member) return null;
   const pt = !!member.ptPlans.length;
-  const eligible =
-    pt ||
-    authoritativeMemberships(member).some(
-      (m) => calculateMembershipStatus(m.startDate, m.endDate) === "ACTIVE",
-    );
-  return { member, eligible, pt };
+  const active = authoritativeMemberships(member).some(
+    (m) => calculateMembershipStatus(m.startDate, m.endDate) === "ACTIVE",
+  );
+  return { member, eligible: active || pt, active, pt };
 }
 export type RequestRow = {
   id: string;

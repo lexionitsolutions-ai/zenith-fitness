@@ -1,17 +1,21 @@
 "use client";
 import { useId, useState, useRef, useEffect } from "react";
+import { VoiceInput } from "./voice-input";
 import { suggestions } from "@/services/pt-search";
 import { parsePortion, portions, type Food } from "@/services/pt-library";
 
 export function FoodInput({
+  ai,
   initial,
   custom,
 }: {
+  ai: boolean;
   initial?: string;
   custom: Food[];
 }) {
   const container = useRef<HTMLDivElement>(null);
   const serial = useRef(0);
+  const [voiceAdded, setVoiceAdded] = useState(false);
   const [rows, setRows] = useState(() =>
     portions(initial || "").map(({ part }, index) => {
       const prefix = parsePortion(part).prefix;
@@ -38,6 +42,22 @@ export function FoodInput({
           .map((row) => portionText(row.quantity, row.food))
           .join(", ")}
       />
+      {!initial && (
+        <VoiceInput
+          ai={ai}
+          add={(items) => {
+            setVoiceAdded(true);
+            const added = items.map((item) => ({
+              ...item,
+              key: ++serial.current,
+            }));
+            setRows((old) => [
+              ...old.filter((r) => r.food.trim() || r.quantity.trim()),
+              ...added,
+            ]);
+          }}
+        />
+      )}
       {rows.map((row, index) => (
         <FoodRow
           key={row.key}
@@ -58,15 +78,16 @@ export function FoodInput({
                   setRows((list) => list.filter((item) => item.key !== row.key))
               : undefined
           }
-          autoFocus={row.key > 0 && rows.length > 1}
+          autoFocus={!voiceAdded && row.key > 0 && rows.length > 1}
         />
       ))}
       <button
         type="button"
         className="min-h-11 text-sm font-bold text-amber-200"
-        onClick={() =>
-          setRows([...rows, { key: ++serial.current, quantity: "", food: "" }])
-        }
+        onClick={() => {
+          setVoiceAdded(false);
+          setRows([...rows, { key: ++serial.current, quantity: "", food: "" }]);
+        }}
       >
         + Add food item
       </button>
