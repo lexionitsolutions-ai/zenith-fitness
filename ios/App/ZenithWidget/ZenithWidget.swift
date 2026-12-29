@@ -127,18 +127,32 @@ struct ZenithFitnessWidget: Widget {
 }
 
 struct CalorieView: View {
+    @Environment(\.widgetFamily) private var family
+    private let gold = Color(red: 0.94, green: 0.81, blue: 0.40)
     let entry: ZenithEntry
     var body: some View {
         let format = Date.ISO8601FormatStyle(timeZone: TimeZone(identifier: "Asia/Kolkata")!).year().month().day()
         let data = entry.snapshot
         let count = data?.calorieDate == entry.date.formatted(format) ? data?.calories : nil
         let goal = data?.calorieTarget ?? 0
-        VStack(alignment: .leading, spacing: 6) {
-            Text("ZENITH  /  CALORIES").font(.caption2.bold()).foregroundStyle(.yellow)
+        VStack(alignment: .leading, spacing: family == .systemLarge ? 14 : 6) {
+            Text("ZENITH  /  CALORIES").font(.caption2.bold()).foregroundStyle(gold)
+            if family == .systemLarge {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.12), lineWidth: 12)
+                    Circle().trim(from: 0, to: goal > 0 ? CGFloat(min(count ?? 0,goal)) / CGFloat(goal) : 0)
+                        .stroke(gold, style: StrokeStyle(lineWidth: 12, lineCap: .round)).rotationEffect(.degrees(-90))
+                    VStack {
+                        Text(count.map { String($0) } ?? "--").font(.system(size: 38,weight: .bold,design: .rounded))
+                        Text("kcal today").font(.caption)
+                    }
+                }.padding(8).frame(maxWidth: .infinity)
+            } else {
             Text(count.map { String($0) + " kcal" } ?? "-- kcal")
                 .font(.title.bold()).lineLimit(1).minimumScaleFactor(0.65)
+            }
             if let kcal = count, goal > 0 {
-                ProgressView(value: Double(min(kcal,goal)), total: Double(goal)).tint(.yellow)
+                if family != .systemLarge { ProgressView(value: Double(min(kcal,goal)), total: Double(goal)).tint(gold) }
                 Text(data?.caloriesPending == true ? "Estimates pending" : String(abs(goal-kcal)) + (goal >= kcal ? " left of " : " over ") + String(goal))
                     .font(.caption).minimumScaleFactor(0.7)
             } else {
@@ -149,7 +163,7 @@ struct CalorieView: View {
                     Link("+ Meal", destination: URL(string: "zenithfitness://meal")!)
                     Spacer()
                     Link("Voice", destination: URL(string: "zenithfitness://voice")!)
-                }.font(.caption.bold()).foregroundStyle(.yellow)
+                }.font(.caption.bold()).foregroundStyle(gold)
             }
         }.foregroundStyle(.white).privacySensitive()
         .containerBackground(Color(red: 0.03, green: 0.12, blue: 0.09), for: .widget)
@@ -161,7 +175,7 @@ struct ZenithCalorieWidget: Widget {
         StaticConfiguration(kind: "ZenithCalories", provider: ZenithProvider()) { entry in CalorieView(entry: entry) }
             .configurationDisplayName("Zenith Calories")
             .description("Track your daily intake and open meal logging.")
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 @main
