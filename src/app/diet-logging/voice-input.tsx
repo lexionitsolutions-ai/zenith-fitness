@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import { supportsMealRecording } from "./recording-support";
 import { Mic } from "lucide-react";
 import { spokenItems, type Item } from "@/lib/meal-speech";
 
@@ -15,11 +16,13 @@ export function VoiceInput({
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false),
     [recording, setRecording] = useState(false);
+  const [canRecord, setCanRecord] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const alive = useRef(true);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     alive.current = true;
+    setCanRecord(supportsMealRecording());
     const form = box.current?.closest("form");
     const reset = () => {
       setOpen(false);
@@ -73,6 +76,7 @@ export function VoiceInput({
     }
   }
   async function record() {
+    if (!supportsMealRecording()) return;
     if (recording) {
       recorder.current?.stop();
       return;
@@ -136,7 +140,11 @@ export function VoiceInput({
             Say your full meal in Marathi, Hindi or English. Include each
             quantity.
           </p>
-          {ai ? (
+          {ai && !canRecord ? (
+            <p className="text-sm text-amber-200">
+              Tap the box below and use your keyboard microphone, then tap Add foods from text. Direct recording requires the latest app update. Complex descriptions go to Google Gemini.
+            </p>
+          ) : ai ? (
             <>
               <p className="text-xs text-white/60">
                 Google Gemini processes recordings and complex descriptions. Say
