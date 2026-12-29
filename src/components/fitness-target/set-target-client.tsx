@@ -1,7 +1,7 @@
 "use client";
 
-import { TargetEditor } from "./progress-client";
-import { FileUp, Camera, ChartNoAxesCombined, Pencil, LoaderCircle, ArrowLeft, CheckCircle2, Dumbbell, Scale, Trophy } from "lucide-react";
+import { TargetEditor, TargetNav } from "./progress-client";
+import { FileUp, Camera, LoaderCircle, ArrowLeft, CheckCircle2, Dumbbell, Scale, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useMemo, useState } from "react";
@@ -54,7 +54,7 @@ export function SetTargetClient({ initialData }: { initialData: Snapshot }) {
       setReading(false);
     }
   }
-  const [editing, setEditing] = useState(false);
+  const editing = updateMode && search.get("mode") === "edit";
   const [targetMessage, setTargetMessage] = useState("");
   const activeTarget = initialData.target;
   async function saveTarget(body: unknown) {
@@ -69,7 +69,7 @@ export function SetTargetClient({ initialData }: { initialData: Snapshot }) {
         setTargetMessage(json.error?.message ?? "Could not update your target.");
         return;
       }
-      setEditing(false);
+      router.replace("/set-target?mode=update");
       setTargetMessage("Target updated. Your BMI history is unchanged.");
       router.refresh();
     } catch {
@@ -160,23 +160,12 @@ export function SetTargetClient({ initialData }: { initialData: Snapshot }) {
     <Shell>
       {updateMode && activeTarget && (
         <section className="mt-6">
-          <div className="flex flex-wrap gap-3 text-sm font-bold">
-            <Link href="/my-progress" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-zenith-400/40 bg-zenith-400/10 px-3 text-zenith-400">
-              <ChartNoAxesCombined size={18} /> View Progress
-            </Link>
-            {activeTarget.status !== "COMPLETED" && (
-              <button type="button" disabled={submitting || reading} aria-expanded={editing}
-                onClick={() => { setEditing(!editing); setTargetMessage(""); }}
-                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/5 px-3">
-                <Pencil size={16} /> Edit Target
-              </button>
-            )}
-          </div>
-          {editing && <TargetEditor target={activeTarget} busy={submitting} onSave={saveTarget} onCancel={() => setEditing(false)} />}
+          <TargetNav active={editing ? "edit" : "update"} />
+          {editing && <TargetEditor target={activeTarget} busy={submitting} onSave={saveTarget} onCancel={() => router.replace("/set-target?mode=update")} />}
           <p role="status" className="mt-2 text-sm text-amber-200">{targetMessage}</p>
         </section>
       )}
-      <form onSubmit={submit} className="mt-5 space-y-6">
+      <form hidden={editing} onSubmit={submit} className="mt-5 space-y-6">
         <section className="rounded-3xl border border-white/10 bg-white/[.04] p-5">
           <h1 className="text-2xl font-black">{updateMode ? "Update Your BMI Progress" : "Your Current BMI Report"}</h1>
           <div className="mt-5 rounded-2xl border border-zenith-400/30 bg-zenith-400/5 p-3">
@@ -210,7 +199,7 @@ export function SetTargetClient({ initialData }: { initialData: Snapshot }) {
           <section className="rounded-3xl border border-white/10 bg-white/[.04] p-5">
             <h2 className="text-xl font-black">What's Your Target?</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <GoalCard selected={goalType === "WEIGHT_LOSS"} icon={<Scale />} title="Weight Loss" text="Reduce body weight and track your progress every 45 days." onClick={() => setGoalType("WEIGHT_LOSS")} />
+              <GoalCard selected={goalType === "WEIGHT_LOSS"} icon={<Scale />} title="Weight Loss / Fat Loss" text="Reduce body weight and track your progress every 45 days." onClick={() => setGoalType("WEIGHT_LOSS")} />
               <GoalCard selected={goalType === "MUSCLE_GAIN"} icon={<Dumbbell />} title="Muscle Gain" text="Increase skeletal muscle mass and track your progress every 45 days." onClick={() => setGoalType("MUSCLE_GAIN")} />
             </div>
             <div className="mt-5 rounded-2xl bg-black/25 p-4">

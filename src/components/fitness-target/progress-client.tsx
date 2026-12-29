@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Pencil, Save, X } from "lucide-react";
+import { ArrowLeft, FileUp, ChartNoAxesCombined, Pencil, Save, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -19,7 +19,7 @@ const date = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateStrin
 export function ProgressClient({ data }: { data: Snapshot }) {
   const router = useRouter();
   const [metric, setMetric] = useState<Metric>("weightKg");
-  const [editingTarget, setEditingTarget] = useState(false);
+  const [compareId, setCompareId] = useState("");
   const [editingBmiId, setEditingBmiId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -30,12 +30,8 @@ export function ProgressClient({ data }: { data: Snapshot }) {
   const isWeight = target.goalType === "WEIGHT_LOSS";
   const completed = target.status === "COMPLETED";
   const pct = Math.round(target.progress.visualPercentage);
-  const change = {
-    weightKg: target.latest.weightKg - target.baseline.weightKg,
-    skeletalMuscleMassKg: target.latest.skeletalMuscleMassKg - target.baseline.skeletalMuscleMassKg,
-    fatMassKg: target.latest.fatMassKg - target.baseline.fatMassKg,
-    bodyFatPercentage: target.latest.bodyFatPercentage - target.baseline.bodyFatPercentage,
-  };
+  const earlier = target.history.filter(item => item.id !== target.latest.id);
+  const previous = earlier.find(item => item.id === compareId) ?? earlier[earlier.length-1];
   const values = target.history.map((entry) => entry[metric]);
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -49,13 +45,14 @@ export function ProgressClient({ data }: { data: Snapshot }) {
       setError(json.error?.message ?? "Unable to save changes.");
       return;
     }
-    setEditingTarget(false);
+
     setEditingBmiId(null);
     router.refresh();
   }
   return (
     <main className="safe-bottom mx-auto min-h-dvh max-w-3xl px-4 pb-28 pt-[calc(2rem+env(safe-area-inset-top))]">
       <Back />
+      {!completed && <div className="mt-6"><TargetNav active="progress" /></div>}
       <section className="mt-6 rounded-3xl border border-white/10 bg-white/[.04] p-6">
         <p className="text-sm text-zenith-300">My Progress</p>
         <h1 className="mt-1 text-3xl font-black">{isWeight ? "Weight Loss" : "Muscle Gain"}</h1>
@@ -70,28 +67,39 @@ export function ProgressClient({ data }: { data: Snapshot }) {
         <div className="mt-6 h-3 overflow-hidden rounded-full bg-black/30"><div className="h-full rounded-full bg-zenith-400" style={{ width: `${pct}%` }} /></div>
         <p className="mt-2 font-black">{pct} / 100 Reached</p>
         <p className="text-sm text-white/55">{fmt(target.progress.progressAmount)} / {fmt(target.progress.totalRequired)} kg {isWeight ? "Progress" : "Muscle Gained"}</p>
-        {!completed && <button onClick={() => setEditingTarget(true)} className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-bold"><Pencil size={16} /> Edit Target</button>}
-        <Link href={completed ? "/set-target?mode=new" : "/set-target?mode=update"} className="mt-5 inline-flex min-h-10 items-center rounded-xl bg-zenith-400 px-4 text-sm font-bold text-black">{completed ? "Set New Target" : "Add BMI Report"}</Link>
-        {editingTarget && (
-          <TargetEditor target={target} busy={busy} onSave={body => submitJson("/api/member/fitness-target", body)} onCancel={() => setEditingTarget(false)} />
-        )}
+        {completed && <Link href="/set-target?mode=new" className="mt-5 inline-flex min-h-10 items-center rounded-xl bg-zenith-400 px-4 text-sm font-bold text-black">Set New Target</Link>}
       </section>
 
-      <section className="mt-5 rounded-3xl border border-white/10 bg-white/[.04] p-6">
-        <h2 className="font-black">Latest BMI Report</h2>
-        <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <Stat label="Weight" value={withChange(target.latest.weightKg, "kg", change.weightKg, "kg")} />
-          <Stat label="Skeletal Muscle Mass" value={withChange(target.latest.skeletalMuscleMassKg, "kg", change.skeletalMuscleMassKg, "kg")} />
-          <Stat label="Fat Mass" value={withChange(target.latest.fatMassKg, "kg", change.fatMassKg, "kg")} />
-          <Stat label="Body Fat %" value={withChange(target.latest.bodyFatPercentage, "%", change.bodyFatPercentage, "percentage points")} />
-        </div>
+      <section className="mt-5 rounded-3xl border border-white/10 bg-white/[.04] p-4">
+        <h2 className="text-lg font-black">Compare BMI reports</h2>
+        <p className="mt-1 text-sm text-white/70">Latest report · {date(target.latest.assessmentDate)}</p>
+        {previous ? (
+          <label className="mt-4 block text-sm text-white/75">Compare with
+            <select value={previous.id} onChange={event => setCompareId(event.target.value)}
+              className="mt-1 block min-h-11 w-full rounded-xl border border-white/15 bg-[#10221c] px-3 font-bold text-zenith-400">
+              {earlier.slice().reverse().map(item => <option key={item.id} value={item.id}>{date(item.assessmentDate)}</option>)}
+            </select>
+          </label>
+        ) : <p className="mt-3 text-sm text-white/60">Add your next report to compare readings.</p>}
+        <table className="mt-4 w-full text-right text-xs tabular-nums sm:text-sm">
+          <thead className="text-white/60"><tr><th className="text-left">Metric</th>{previous && <th>Earlier</th>}<th>Latest</th>{previous && <th>Change</th>}</tr></thead>
+          <tbody>{metrics.map(({key, label, unit}) => (
+            <tr key={key} className="border-t border-white/10">
+              <th className="py-4 text-left font-medium">{key === "skeletalMuscleMassKg" ? "Skeletal muscle" : label}{unit === "kg" && " (kg)"}</th>
+              {previous && <td>{fmt(previous[key])}</td>}
+              <td className="font-bold text-zenith-400">{fmt(target.latest[key])}</td>
+              {previous && <td>{signed(Number((target.latest[key]-previous[key]).toFixed(2)))}{unit === "%" && " pp"}</td>}
+            </tr>
+          ))}</tbody>
+        </table>
+        {previous && <p className="text-xs text-white/55">Body fat change is shown in percentage points (pp).</p>}
         {error && <p className="mt-4 rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
       </section>
 
       <section className="mt-5 rounded-3xl border border-white/10 bg-white/[.04] p-6">
         <h2 className="font-black">Progress Graph</h2>
         <div className="mt-4 flex flex-wrap gap-2">{metrics.map((item) => <button key={item.key} onClick={() => setMetric(item.key)} className={`min-h-10 rounded-xl px-3 text-sm font-bold ${metric === item.key ? "bg-zenith-400 text-black" : "bg-black/25 text-white/65"}`}>{item.label}</button>)}</div>
-        {target.history.length < 2 ? <p className="mt-5 text-sm text-white/45">Your progress graph will appear after your next BMI assessment.</p> : <div className="mt-5 flex h-44 items-end gap-3 border-b border-l border-white/10 p-3">{target.history.map((entry) => <div key={entry.id} className="flex flex-1 flex-col items-center gap-2"><div className="w-full rounded-t bg-zenith-400" style={{ height: `${max === min ? 60 : 15 + ((entry[metric] - min) / (max - min)) * 120}px` }} /><span className="text-[10px] text-white/45">{new Date(`${entry.assessmentDate}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</span></div>)}</div>}
+        {target.history.length < 2 ? <p className="mt-5 text-sm text-white/45">Your progress graph will appear after your next BMI assessment.</p> : <div className="mt-5 flex overflow-x-auto h-44 items-end gap-3 border-b border-l border-white/10 p-3">{target.history.map((entry) => <div key={entry.id} className="flex min-w-10 flex-1 flex-col items-center gap-2"><div className="w-full rounded-t bg-zenith-400" style={{ height: `${max === min ? 60 : 15 + ((entry[metric] - min) / (max - min)) * 120}px` }} /><span className="text-[10px] text-white/45">{new Date(`${entry.assessmentDate}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</span></div>)}</div>}
       </section>
 
       <section className="mt-5 rounded-3xl border border-white/10 bg-white/[.04] p-6">
@@ -143,11 +151,6 @@ function signed(value: number) {
   return `${value > 0 ? "+" : ""}${fmt(value)}`;
 }
 
-function withChange(value: number, unit: string, change: number, changeUnit: string) {
-  if (Math.abs(change) < 0.05) return `${fmt(value)}${unit === "%" ? "%" : ` ${unit}`}`;
-  return `${fmt(value)}${unit === "%" ? "%" : ` ${unit}`} (${signed(change)} ${changeUnit})`;
-}
-
 function Input(props: { name: string; label: string; defaultValue: string; type?: string }) {
   return <label className="block text-sm"><span className="font-bold">{props.label}</span><input required name={props.name} type={props.type ?? "number"} step={props.type === "date" ? undefined : "0.01"} defaultValue={props.defaultValue} className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 outline-none focus:border-zenith-400" /></label>;
 }
@@ -158,13 +161,16 @@ export function TargetEditor({ target, busy, onSave, onCancel }: {
   onSave: (body: unknown) => void;
   onCancel: () => void;
 }) {
-  const isWeight = target.goalType === "WEIGHT_LOSS";
+  const [goal, setGoal] = useState(target.goalType);
+  const isWeight = goal === "WEIGHT_LOSS";
+  const switching = goal !== target.goalType;
   return (
           <form
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
               onSave({
+                goalType: goal,
                 targetWeightKg: isWeight ? form.get("targetValue") : undefined,
                 targetMuscleMassKg: isWeight ? undefined : form.get("targetValue"),
                 targetEndDate: form.get("targetEndDate"),
@@ -172,7 +178,19 @@ export function TargetEditor({ target, busy, onSave, onCancel }: {
             }}
             className="mt-4 grid gap-3 rounded-2xl bg-black/25 p-4 sm:grid-cols-2"
           >
-            <Input name="targetValue" label={isWeight ? "Target Weight (kg)" : "Target Muscle Mass (kg)"} defaultValue={String(isWeight ? target.targetWeightKg : target.targetMuscleMassKg)} />
+            <div className="sm:col-span-2">
+              <h1 className="text-xl font-black">Edit Target</h1>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {(["WEIGHT_LOSS","MUSCLE_GAIN"] as const).map(type =>
+                  <button key={type} type="button" aria-pressed={type === goal} disabled={busy} onClick={() => setGoal(type)}
+                    className={"min-h-14 rounded-xl px-2 text-sm font-bold " + (type === goal ? "bg-zenith-400 text-black" : "bg-white/10")}>
+                    {type === "WEIGHT_LOSS" ? "Weight Loss / Fat Loss" : "Muscle Gain"}
+                  </button>)}
+              </div>
+              <p className="mt-4 text-sm text-white/75">{switching ? "New starting point" : "Starting point"} · {fmt(isWeight ? (switching ? target.latest : target.baseline).weightKg : (switching ? target.latest : target.baseline).skeletalMuscleMassKg)} kg</p>
+              {switching && <p className="mt-1 text-xs text-white/65">Your new goal starts from the report dated {date(target.latest.assessmentDate)}. Earlier reports stay in View Progress.</p>}
+            </div>
+            <Input key={goal} name="targetValue" label={isWeight ? "Target Weight (kg)" : "Target Muscle Mass (kg)"} defaultValue={switching ? "" : String(isWeight ? target.targetWeightKg : target.targetMuscleMassKg)} />
             <Input name="targetEndDate" label="Target End Date" type="date" defaultValue={target.targetEndDate} />
             <div className="flex gap-2 sm:col-span-2">
               <button disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-zenith-400 px-4 text-sm font-bold text-black"><Save size={16} /> Save</button>
@@ -180,4 +198,18 @@ export function TargetEditor({ target, busy, onSave, onCancel }: {
             </div>
           </form>
   );
+}
+
+export function TargetNav({active}: {active: "update" | "edit" | "progress"}) {
+  return <nav aria-label="BMI and targets" className="grid grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-black/25 p-1">
+    {([
+      ["update", "Update Your BMI", "/set-target?mode=update", FileUp],
+      ["edit", "Edit Target", "/set-target?mode=edit", Pencil],
+      ["progress", "View Progress", "/my-progress", ChartNoAxesCombined],
+    ] as const).map(([id,title,href,Icon]) =>
+      <Link key={id} href={href} aria-current={active === id ? "page" : undefined}
+        className={"flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center text-xs font-bold " + (active === id ? "bg-zenith-400 text-black" : "text-white/75")}>
+        <Icon size={18} />{title}
+      </Link>)}
+  </nav>;
 }

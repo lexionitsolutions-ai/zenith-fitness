@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addBmiAssessment, getFitnessTarget, getStaffMemberProgressList } from "./fitness-target.service";
+import { updateFitnessTarget, addBmiAssessment, getFitnessTarget, getStaffMemberProgressList } from "./fitness-target.service";
 
 const database = vi.hoisted(() => ({
   memberFitnessTarget: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
@@ -79,4 +79,28 @@ it.each(["2026-09-09", "2026-09-08"])("rejects duplicate or stale BMI dates %s",
   database.memberFitnessTarget.findFirst.mockResolvedValueOnce(savedTarget());
   await expect(addBmiAssessment("member", { assessmentDate, weightKg: 72, skeletalMuscleMassKg: 30, fatMassKg: 14, bodyFatPercentage: 19 })).rejects.toThrow(/newer/);
   expect(database.bmiAssessment.create).not.toHaveBeenCalled();
+});
+
+describe("switching active goals", () => {
+  it.each(["WEIGHT_LOSS", "MUSCLE_GAIN"])("starts %s at the latest assessment without replacing reports", async goalType => {
+    const target = savedTarget("COMPLETED");
+    target.status = "ACTIVE";
+    target.goalType = goalType === "WEIGHT_LOSS" ? "MUSCLE_GAIN" : "WEIGHT_LOSS";
+    database.memberFitnessTarget.findFirst.mockResolvedValue(target);
+    database.memberFitnessTarget.update.mockImplementationOnce(async ({data}) => {
+      Object.assign(target, data, {baselineBmiAssessment:target.bmiAssessments[0]});
+    });
+    const result = await updateFitnessTarget("member", {goalType, targetWeightKg:69, targetMuscleMassKg:35});
+    expect(result.target?.history).toHaveLength(2);
+    expect(result.target?.progress.progressAmount).toBe(0);
+    expect(result.target?.baseline.id).toBe("followup");
+    expect(result.target?.goalType).toBe(goalType);
+    expect(result.target?.targetWeightKg).toBe(goalType === "WEIGHT_LOSS" ? 69 : null);
+    expect(result.target?.targetMuscleMassKg).toBe(goalType === "MUSCLE_GAIN" ? 35 : null);
+  });
+  it("requires a new weight below the latest reading", async () => {
+    database.memberFitnessTarget.findFirst.mockResolvedValueOnce(savedTarget("COMPLETED"));
+    await expect(updateFitnessTarget("member",{goalType:"WEIGHT_LOSS",targetWeightKg:74})).rejects.toThrow(/below/);
+    expect(database.memberFitnessTarget.update).not.toHaveBeenCalled();
+  });
 });

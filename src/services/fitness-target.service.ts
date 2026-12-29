@@ -41,6 +41,7 @@ export const updateBmiAssessmentSchema = bmiInputSchema.extend({
 });
 
 export const updateFitnessTargetSchema = z.object({
+  goalType: z.enum(["WEIGHT_LOSS", "MUSCLE_GAIN"]).optional(),
   targetWeightKg: z.coerce.number().finite().optional(),
   targetMuscleMassKg: z.coerce.number().finite().optional(),
   targetEndDate: z.string().optional(),
@@ -273,9 +274,33 @@ export async function updateFitnessTarget(memberId: string, input: unknown) {
   const active = await findActiveTarget(memberId);
   if (!active) throw new AppError("TARGET_NOT_FOUND", "No active target found.", 404);
   const targetEndDate = value.targetEndDate ? assertDate(value.targetEndDate, "Target End Date") : active.targetEndDate;
-  if (targetEndDate <= active.startDate) throw new AppError("INVALID_TARGET_DATES", "Target End Date must be after Start Date.");
-  if (active.goalType === "WEIGHT_LOSS" && value.targetWeightKg !== undefined && value.targetWeightKg >= Number(active.baselineWeightKg)) throw new AppError("INVALID_TARGET_WEIGHT", "Target Weight must be lower than Current Weight.");
-  if (active.goalType === "MUSCLE_GAIN" && value.targetMuscleMassKg !== undefined && value.targetMuscleMassKg <= Number(active.baselineMuscleMassKg)) throw new AppError("INVALID_TARGET_MUSCLE", "Target Muscle Mass must be higher than Skeletal Muscle Mass.");
-  await prisma.memberFitnessTarget.update({ where: { id: active.id }, data: { targetEndDate, targetWeightKg: value.targetWeightKg, targetMuscleMassKg: value.targetMuscleMassKg } });
+  const goalType = value.goalType ?? active.goalType;
+  const switching = goalType !== active.goalType;
+  const latest = active.bmiAssessments[0];
+  if (!latest) throw new AppError("BMI_REQUIRED", "Add a BMI report before changing goals.");
+  const startDate = switching ? latest.assessmentDate : active.startDate;
+  if (targetEndDate <= startDate) throw new AppError("INVALID_TARGET_DATES", "Choose an end date after the goal start date.");
+  const weight = goalType === "WEIGHT_LOSS";
+  const next = weight ? value.targetWeightKg : value.targetMuscleMassKg;
+  if (switching && next === undefined) throw new AppError("TARGET_REQUIRED", "Enter a value for your new target.");
+  if (next !== undefined) {
+    const limit = weight ? BMI_VALIDATION_RANGES.weightKg : BMI_VALIDATION_RANGES.skeletalMuscleMassKg;
+    const baseline = weight ? Number(switching ? latest.weightKg : active.baselineWeightKg)
+      : Number(switching ? latest.skeletalMuscleMassKg : active.baselineMuscleMassKg);
+    if (next < limit.min || next > limit.max || (weight ? next >= baseline : next <= baseline))
+      throw new AppError("INVALID_TARGET", weight ? "Enter a weight below your starting weight." : "Enter a muscle mass above your starting muscle mass.");
+  }
+  await prisma.memberFitnessTarget.update({
+    where: { id: active.id, memberId, status: "ACTIVE" },
+    data: {
+      goalType, targetEndDate,
+      targetWeightKg: weight ? next : null,
+      targetMuscleMassKg: weight ? null : next,
+      ...(switching ? {
+        startDate, baselineBmiAssessmentId: latest.id,
+        baselineWeightKg: latest.weightKg, baselineMuscleMassKg: latest.skeletalMuscleMassKg,
+      } : {}),
+    },
+  });
   return getFitnessTarget(memberId);
 }
