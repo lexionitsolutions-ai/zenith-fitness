@@ -63,7 +63,7 @@ function FitnessTargetCard({ data }: { data: Data["fitnessTarget"] }) {
   );
 }
 
-export function Dashboard({ data }: { data: Data }) {
+export function Dashboard({ data, diet }: { data: Data; diet?: React.ReactNode }) {
   const router = useRouter();
   const membership = data.membership;
   const alerts = data.alerts.filter(alert => alert.type !== "PAYMENT_PENDING").map(alert => {
@@ -96,13 +96,13 @@ export function Dashboard({ data }: { data: Data }) {
         </button>
       </header>
 
-      <section aria-label="Membership and daily activity" className="mt-8 grid auto-rows-fr gap-4 lg:grid-cols-3 max-[360px]:[&>article]:p-4 [&>article]:min-h-[17.5rem] [&:has([aria-expanded=true])]:auto-rows-auto [&:has(form)]:auto-rows-auto [&:has([role=alert])]:auto-rows-auto lg:[&:has([aria-expanded=true])]:items-start lg:[&:has(form)]:items-start">
+      <section aria-label="Membership and daily activity" className="mt-8 grid gap-4 lg:grid-cols-3 max-[360px]:[&>article]:p-4 [&>article]:min-h-[17.5rem] [&:has([aria-expanded=true])]:auto-rows-auto [&:has(form)]:auto-rows-auto [&:has([role=alert])]:auto-rows-auto lg:[&:has([aria-expanded=true])]:items-start lg:[&:has(form)]:items-start">
         <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-zenith-500 to-emerald-800 p-6 shadow-glow">
           <Dumbbell className="absolute right-5 top-5 text-white/25" size={48} />
           <p className="text-xs font-bold uppercase tracking-widest text-white/70">{membership?.status ?? "No Active Plan"}</p>
           <h2 className="mt-2 text-3xl font-black">{membership?.planName ?? "No Active Plan"}</h2>
-          <p className="mt-1 text-white/70">{membership?.category ?? "No plan on record"}</p>
-          <div className="mt-8 grid grid-cols-2 gap-4 border-t border-white/20 pt-5 text-sm">
+          <p className="mt-1 text-white/70">{membership?.category ?? "No membership on record"}</p>
+          {membership && <div className="mt-8 grid grid-cols-2 gap-4 border-t border-white/20 pt-5 text-sm">
             <div>
               <p className="text-white/60">Starts</p>
               <b>{date(membership?.startDate ?? null)}</b>
@@ -111,13 +111,14 @@ export function Dashboard({ data }: { data: Data }) {
               <p className="text-white/60">Ends</p>
               <b>{date(membership?.endDate ?? null)}</b>
             </div>
-          </div>
+          </div>}
           {membership?.daysRemaining != null && (
             <p className="mt-5 text-sm">
               <strong className="text-2xl">{Math.max(0, membership.daysRemaining)}</strong> days remaining
             </p>
           )}
         </article>
+        {diet}
         <ZeeStreakCard memberName={data.member.name} currentStreak={data.currentStreak} streakExpiresAt={data.streakExpiresAt} streakExpiresSoon={data.streakExpiresSoon} streakBusinessDate={data.streakBusinessDate} />
         <StepCounterCard memberName={data.member.name} />
       </section>

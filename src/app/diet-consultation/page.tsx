@@ -47,12 +47,14 @@ export default async function Page({
         )}
         {record.plan && (
           <div className="scroll-mt-24" id="my-plan">
+            <p role="status" className="mb-3 font-bold text-amber-200">Your diet plan is ready</p>
             <PlanCard plan={parsePlan(record.plan)} />
           </div>
         )}
         <section className="space-y-4">
           <h2 className="text-2xl font-bold">Consultations</h2>
           <DietConsultationForm
+            completedInquiry={!!record.plan && member.admissionId.startsWith("inquiry:")}
             pending={record.pending}
             eligible={eligible}
             prefill={{

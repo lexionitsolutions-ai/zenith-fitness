@@ -1,6 +1,6 @@
 "use client";
 
-import { requestDiet } from "@/app/diet-consultation/actions";
+import { requestDiet, registerInquiry } from "@/app/diet-consultation/actions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
@@ -28,6 +28,7 @@ const PT_CONSULTATION_MESSAGE =
   "Hey Zenith Fitness, I want to start personal training. Please arrange a consultation with a certified trainer whenever possible so we can discuss my goals, training plan, and next steps.";
 
 type Prefill = {
+  area?: string;
   fullName: string;
   mobileNumber: string | null;
   gender: string | null;
@@ -215,14 +216,18 @@ function Section({
 
 export function DietConsultationForm({
   prefill,
+  completedInquiry = false,
+  inquiry = false,
   pending = false,
   eligible = true,
 }: {
   prefill: Prefill;
+  completedInquiry?: boolean;
+  inquiry?: boolean;
   pending?: boolean;
   eligible?: boolean;
 }) {
-  const [choice, setChoice] = useState<"free" | "pt" | null>(null);
+  const [choice, setChoice] = useState<"free" | "pt" | null>(inquiry ? "free" : null);
   const [status, setStatus] = useState<
     "idle" | "loading" | "success" | "error"
   >("idle");
@@ -268,6 +273,20 @@ export function DietConsultationForm({
     }
 
     const data = new FormData(form);
+    if (inquiry) {
+      setStatus("loading");
+      data.set("medicalHistory", checkedMedical.join(", "));
+      try {
+        const result = await registerInquiry(data);
+        if (result.error) throw new Error(result.error);
+        window.location.replace("/dashboard");
+      } catch (error) {
+        setStatus("error");
+        setMessage(error instanceof Error ? error.message : "Please try again.");
+        form.scrollIntoView({block:"start"});
+      }
+      return;
+    }
     const payload = new URLSearchParams();
     for (const [key, value] of data.entries()) {
       if (key !== "medicalHistory") payload.append(key, String(value));
@@ -430,7 +449,7 @@ export function DietConsultationForm({
           >
             <h2 className="text-xl font-bold">Free Diet Plan Consultation</h2>
             <p className="mt-2 text-emerald-200">
-              Request received. Your plan will appear here when ready.
+              Request received. Your plan will appear here in 2–3 days.
             </p>
             <a
               className="mt-3 block text-amber-200"
@@ -446,7 +465,7 @@ export function DietConsultationForm({
               <button type="button" onClick={() => dialog.current?.close()} className="mt-2 min-h-11 w-full">Not now</button>
             </dialog>
           </div>
-        ) : !eligible ? (
+        ) : completedInquiry ? null : !eligible ? (
           <a className="block rounded-2xl bg-white/5 p-5" href="/membership">
             Free Diet Plan Consultation requires an active membership. View
             memberships
@@ -486,13 +505,15 @@ export function DietConsultationForm({
         } else if (field.value.trim() && field.validity.valid) field.removeAttribute("aria-invalid");
       }}
       className="space-y-5 [&_[aria-invalid=true]]:!border-red-400 [&_[aria-invalid=true]]:!ring-2 [&_[aria-invalid=true]]:!ring-red-400">
-      <button
-        type="button"
-        onClick={() => setChoice(null)}
-        className="inline-flex min-h-11 items-center rounded-2xl border border-white/10 px-4 text-sm text-white/65"
-      >
-        Change diet option
-      </button>
+      {!inquiry && (
+        <button
+          type="button"
+          onClick={() => setChoice(null)}
+          className="inline-flex min-h-11 items-center rounded-2xl border border-white/10 px-4 text-sm text-white/65"
+        >
+          Change diet option
+        </button>
+      )}
 
       {status !== "idle" && status !== "loading" && (
         <div
@@ -518,6 +539,7 @@ export function DietConsultationForm({
           placeholder="10 digit mobile number"
           defaultValue={prefill.mobileNumber ?? ""}
         />
+        {inquiry && <InputField label="Area in Kolhapur" name="area" required defaultValue={prefill.area} />}
         <InputField label="Age" name="age" required type="number" />
         <SelectField
           label="Gender"
@@ -717,6 +739,10 @@ export function DietConsultationForm({
         />
       </Section>
 
+      {inquiry && <label className="block rounded-2xl bg-white/5 p-5">Create a password for future sign-ins
+        <input required type="password" autoComplete="new-password" name="password" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,72}" maxLength={72} className="my-2 block w-full rounded-xl border border-white/15 bg-black/20 p-3"/>
+        <small>Use at least 8 characters with a letter and a number. Your plan will be ready in 2–3 days.</small>
+      </label>}
       <div className="rounded-3xl border border-white/10 bg-[#10201b]/95 p-4 shadow-2xl sm:flex sm:items-center sm:justify-between">
         <p className="text-sm text-white/50">
           Fields marked required must be completed.

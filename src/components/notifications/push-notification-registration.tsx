@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { safeLocalStorage } from "@/lib/browser-storage";
 import { Capacitor } from "@capacitor/core";
@@ -60,7 +62,9 @@ export async function unregisterPushNotifications() {
 export function PushNotificationRegistration() {
   // The root layout stays mounted when login navigates to the dashboard.
   const path = usePathname();
-  const canRegister = Boolean(path && path !== "/" && !/^\/(login|signup|reset-password)(\/|$)/.test(path));
+  const [dietReady, setDietReady] = useState(false);
+  useEffect(() => setDietReady(false), [path]);
+  const canRegister = Boolean(path && path !== "/" && !/^\/(login|free-diet|signup|reset-password)(\/|$)/.test(path));
   useEffect(() => {
     if (!canRegister || !Capacitor.isNativePlatform()) return;
 
@@ -105,8 +109,12 @@ export function PushNotificationRegistration() {
         console.error("[push] registration failed", error);
       }));
 
+      await keep(PushNotifications.addListener("pushNotificationActionPerformed", action => {
+        if (active && action.notification.data?.type === "DIET_READY") window.location.assign("/diet-consultation?ready=1#my-plan");
+      }));
+
       await keep(PushNotifications.addListener("pushNotificationReceived", (notification) => {
-        console.info("[push] notification received", notification);
+        if (active && notification.data?.type === "DIET_READY") setDietReady(true);
       }));
 
       if (active) await PushNotifications.register();
@@ -123,5 +131,10 @@ export function PushNotificationRegistration() {
     };
   }, [canRegister]);
 
+  if (dietReady) return createPortal(
+    <div role="status" className="fixed inset-x-4 top-[calc(env(safe-area-inset-top)+1rem)] z-[200] mx-auto flex max-w-md items-center justify-between rounded-2xl border border-amber-200/30 bg-[#10201b] p-4 shadow-xl">
+      <a href="/diet-consultation?ready=1#my-plan" onClick={() => setDietReady(false)} className="font-bold text-amber-200">Your diet plan is ready. View plan</a>
+      <button aria-label="Dismiss diet notification" onClick={() => setDietReady(false)} className="p-2"><X size={18}/></button>
+    </div>, document.body);
   return null;
 }

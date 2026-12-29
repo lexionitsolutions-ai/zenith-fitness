@@ -45,7 +45,8 @@ export async function getDashboard(memberId: string, now = new Date()) {
 
   return {
     member: {
-      admissionId: member.admissionId,
+      admissionId: member.admissionId.startsWith("inquiry:") ? "" : member.admissionId,
+      ...(member.admissionId.startsWith("inquiry:") ? { inquiry: true } : {}),
       name: member.fullName,
       mobile: member.mobileNumber,
       gender: member.gender,

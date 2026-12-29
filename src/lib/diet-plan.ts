@@ -138,7 +138,7 @@ export function planError(p: DietPlan, memberName: string) {
 export function preparePlan(text: string, admissionId: string) {
   const formatted = text.split(/\r?\n/).map((line) =>
     /^(?:• )?(?:client|member) id:/i.test(clean(line))
-      ? "Client ID: " + admissionId
+      ? admissionId.startsWith("inquiry:") ? "" : "Client ID: " + admissionId
       : line,
   ).join("\n");
   return { text: formatted, plan: parsePlan(formatted) };

@@ -201,7 +201,7 @@ async function memberRankings(now: Date) {
 
 export async function getMemberPoints(memberId: string, now = new Date()) {
   const [member, transactions, targets, rankings, streakStatus] = await Promise.all([
-    prisma.member.findUnique({ where: { id: memberId }, select: { qrToken: true, admissionId: true, fullName: true } }),
+    prisma.member.findUnique({ where: { id: memberId }, select: { qrCodeActive:true, qrToken: true, admissionId: true, fullName: true } }),
     prisma.pointTransaction.findMany({ where: { memberId }, orderBy: { createdAt: "desc" }, take: 30 }),
     prisma.memberTarget.findMany({ where: { memberId }, orderBy: { createdAt: "desc" } }),
     memberRankings(now),
@@ -215,7 +215,7 @@ export async function getMemberPoints(memberId: string, now = new Date()) {
   const monthlyLeaders = rankings.filter(row => Number(row.monthlyPoints) > 0).sort((a, b) =>
     Number(b.monthlyPoints) - Number(a.monthlyPoints) || Number(b.monthlyVisits) - Number(a.monthlyVisits) || (a.memberId < b.memberId ? -1 : a.memberId > b.memberId ? 1 : 0));
   return {
-    member,
+    member: {fullName:member.fullName, qrToken:member.qrCodeActive ? member.qrToken : "", admissionId:member.qrCodeActive ? member.admissionId : ""},
     pointsBalance,
     currentMemberRank,
     streakBusinessDate: getZeeBusinessDate(now),
@@ -238,7 +238,7 @@ export async function getMemberPoints(memberId: string, now = new Date()) {
     leaderboard: rankings.map((row, index) => ({
       rank: index + 1,
       name: row.fullName.split(" ")[0],
-      admissionId: row.admissionId,
+      admissionId: row.admissionId.startsWith("inquiry:") ? "" : row.admissionId,
       points: Number(row.totalPoints),
       currentStreak: Number(row.currentStreak),
       isCurrentMember: row.memberId === memberId,
@@ -246,7 +246,7 @@ export async function getMemberPoints(memberId: string, now = new Date()) {
     monthlyAchievers: monthlyLeaders.map((row, index) => ({
       rank: index + 1,
       name: row.fullName.split(" ")[0],
-      admissionId: row.admissionId,
+      admissionId: row.admissionId.startsWith("inquiry:") ? "" : row.admissionId,
       points: Number(row.monthlyPoints),
       visits: Number(row.monthlyVisits),
       isCurrentMember: row.memberId === memberId,

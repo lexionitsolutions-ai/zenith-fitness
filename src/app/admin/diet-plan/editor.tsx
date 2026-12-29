@@ -43,7 +43,7 @@ export function Editor({
       {text && !issue && (
         <>
           <p className="text-sm text-white/70">
-            Member preview · {name} · {code}
+            Member preview · {name} · {code.startsWith("inquiry:") ? "Free diet inquiry" : code}
           </p>
           <PlanCard plan={plan} />
           <label className="flex items-start gap-3 rounded-xl bg-white/5 p-4">
@@ -56,7 +56,7 @@ export function Editor({
               value="yes"
               required
             />
-            I checked the plan and recipient, {name} ({code}).
+            I checked the plan and recipient, {name} ({code.startsWith("inquiry:") ? "Free diet inquiry" : code}).
           </label>
         </>
       )}

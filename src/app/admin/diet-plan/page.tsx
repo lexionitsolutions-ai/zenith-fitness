@@ -20,7 +20,7 @@ export default async function Page({
             ← Pending requests
           </Link>
           <h2 className="text-xl font-bold">
-            {request.fullName} · {request.admissionId}
+            {request.fullName} · {request.admissionId.startsWith("inquiry:") ? "Free diet inquiry" : request.admissionId}
           </h2>
           <details
             open
@@ -80,7 +80,7 @@ export default async function Page({
               <div>
                 <b>{row.fullName}</b>
                 <p className="text-sm text-white/60">
-                  {row.admissionId} ·{" "}
+                  {row.admissionId.startsWith("inquiry:") ? "Free diet inquiry" : row.admissionId} ·{" "}
                   {row.createdAt.toLocaleDateString("en-IN", {
                     timeZone: "Asia/Kolkata",
                     dateStyle: "medium",
