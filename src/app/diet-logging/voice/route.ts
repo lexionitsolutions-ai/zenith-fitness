@@ -1,8 +1,10 @@
+import { mealVoiceEnabled } from "@/lib/meal-voice-enabled";
 import { getSession } from "@/lib/auth/session";
 import { loggingAccess } from "@/services/calorie-log";
 import { extractFoods } from "@/services/pt-gemini";
 import { spokenItems } from "@/lib/meal-speech";
 export async function POST(request: Request) {
+  if (!mealVoiceEnabled) return new Response(null, { status: 404 });
   const s = await getSession();
   if (s?.role !== "MEMBER" || !s.memberId)
     return new Response(null, { status: 403 });

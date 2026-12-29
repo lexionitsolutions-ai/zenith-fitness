@@ -1,4 +1,5 @@
 "use client";
+import { mealVoiceEnabled } from "@/lib/meal-voice-enabled";
 import { useId, useState, useRef, useEffect } from "react";
 import { VoiceInput } from "./voice-input";
 import { suggestions } from "@/services/pt-search";
@@ -42,7 +43,7 @@ export function FoodInput({
           .map((row) => portionText(row.quantity, row.food))
           .join(", ")}
       />
-      {!initial && (
+      {mealVoiceEnabled && !initial && (
         <VoiceInput
           ai={ai}
           add={(items) => {

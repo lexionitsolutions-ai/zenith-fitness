@@ -1,3 +1,4 @@
+import { mealVoiceEnabled } from "@/lib/meal-voice-enabled";
 import { pendingJob, readable } from "@/services/pt-pending";
 import { RetryEstimate } from "./retry";
 import { available } from "@/services/pt-gemini";
@@ -285,7 +286,7 @@ export async function Diet({
               ? "Your assigned PT trainer can see these meals. "
               : "Your meals are private from trainers. "}
             {ai &&
-              "Google Gemini processes voice clips and unmatched foods, including retries. Google may review them. Leave out personal details."}
+              (mealVoiceEnabled ? "Google Gemini processes voice clips and unmatched foods, including retries. Google may review them. Leave out personal details." : "Google Gemini processes unmatched foods, including retries. Google may review them. Leave out personal details.")}
           </details>
           {editor()}
         </section>

@@ -1,4 +1,5 @@
 "use client";
+import { mealVoiceEnabled } from "@/lib/meal-voice-enabled";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -25,7 +26,7 @@ export function WidgetSync() {
         if (active && (mode === "voice" || mode === "meal"))
           window.location.assign(
             "/diet-logging?voice=" +
-              (mode === "voice" ? "1" : "0") +
+              (mealVoiceEnabled && mode === "voice" ? "1" : "0") +
               "#log-meal",
           );
       } catch {
