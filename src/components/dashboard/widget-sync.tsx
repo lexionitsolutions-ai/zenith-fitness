@@ -23,12 +23,16 @@ export function WidgetSync() {
       if (document.visibilityState !== "visible") return;
       try {
         const { mode } = await Widget.consumeLaunch();
-        if (active && (mode === "voice" || mode === "meal"))
-          window.location.assign(
-            "/diet-logging?voice=" +
-              (mealVoiceEnabled && mode === "voice" ? "1" : "0") +
-              "#log-meal",
-          );
+        if (!active || (mode !== "voice" && mode !== "meal")) return;
+        const voice = mealVoiceEnabled && mode === "voice";
+        const target = "/diet-logging?voice=" + (voice ? "1" : "0") + "#log-meal";
+        const editor = document.getElementById("log-meal");
+        if (editor && location.pathname + location.search === target.split("#")[0]) {
+          window.dispatchEvent(new CustomEvent("meal-shortcut", { detail: voice }));
+          editor.scrollIntoView();
+          return;
+        }
+        window.location.assign(target);
       } catch {
         /* Older app releases do not expose widget shortcuts. */
       }

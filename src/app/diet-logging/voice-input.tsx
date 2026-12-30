@@ -30,9 +30,15 @@ export function VoiceInput({
       setText("");
     };
     form?.addEventListener("reset", reset);
+    const shortcut = (event: Event) => {
+      if (recorder.current?.state !== "recording")
+        setOpen((event as CustomEvent<boolean>).detail);
+    };
+    window.addEventListener("meal-shortcut", shortcut);
     if (new URLSearchParams(location.search).get("voice") === "1")
       setOpen(true);
     return () => {
+      window.removeEventListener("meal-shortcut", shortcut);
       form?.removeEventListener("reset", reset);
       alive.current = false;
       const r = recorder.current;
