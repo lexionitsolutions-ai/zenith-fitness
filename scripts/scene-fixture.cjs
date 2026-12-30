@@ -4,7 +4,7 @@ import {WidgetSync} from "./src/components/dashboard/widget-sync";
 import {supportsMealRecording} from "./src/app/diet-logging/recording-support";
 createRoot(document.getElementById("root")).render(<WidgetSync/>)
 if(location.pathname==="/diet-logging" && location.hash==="#log-meal"){
-  if(location.search==="?voice=1"&&supportsMealRecording()&&sessionStorage.mealVoiceTap)fetch("/pass/voice")
+  if(location.search==="?voice=1"){fetch("/pass/voice");fetch("/microphone-supported/"+supportsMealRecording())}
   if(location.search==="?voice=0")fetch("/pass/meal")
 }
 `,loader:"tsx",resolveDir:process.cwd()},tsconfig:"tsconfig.json",jsx:"automatic",bundle:true,write:false,define:{"process.env.NODE_ENV":'"production"'}}).outputFiles[0].text;

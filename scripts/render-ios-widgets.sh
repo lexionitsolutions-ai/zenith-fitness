@@ -47,10 +47,10 @@ node scripts/scene-fixture.cjs > "$out/routes.log" 2>&1 &
 server=$!
 trap 'kill "$server" || true; cat "$out/routes.log"' EXIT
 app=output/ios-steps-qa/DerivedData/Build/Products/Debug-iphonesimulator/App.app
-/usr/libexec/PlistBuddy -c 'Print :server:url' "$app/capacitor.config.json" || true
+node -p "require('./$app/capacitor.config.json').server.url"
 xcrun simctl install "$device" "$app"
 xcrun simctl launch "$device" com.zenithfitness.app -testvoice
-sleep 36
+sleep 55
 xcrun simctl spawn "$device" defaults read com.zenithfitness.app simStarted || true
 xcrun simctl spawn "$device" defaults read com.zenithfitness.app zenithMealLaunch || true
 for mode in voice meal; do
