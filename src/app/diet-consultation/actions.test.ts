@@ -20,9 +20,9 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/database/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/auth/session", () => ({ createSession: vi.fn() }));
 vi.mock("@/lib/auth/authorize", () => ({
-  requireActiveRole: async () => ({ userId: "admin" }),
+  requireActiveRole: async () => ({ userId: "admin", memberId: "profile" }),
 }));
-vi.mock("@/services/diet-request", () => ({ pendingRequest: vi.fn() }));
+vi.mock("@/services/diet-request", () => ({ pendingRequest: vi.fn(), consultationProfile: async () => ({ eligible: true }) }));
 vi.mock("@/services/notification.service", () => ({
   sendPendingNotifications: vi.fn(),
 }));
@@ -32,10 +32,10 @@ vi.mock("next/server", () => ({ after: (fn: () => Promise<void>) => fn() }));
 import { createSession } from "@/lib/auth/session";
 import { pendingRequest } from "@/services/diet-request";
 import { sendPendingNotifications } from "@/services/notification.service";
-import { registerInquiry, signInInquiry, sendDiet } from "./actions";
+import { requestDiet, registerInquiry, signInInquiry, sendDiet } from "./actions";
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("OK")));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ success: true })));
   jar.clear();
   db.$transaction.mockImplementation((fn) => fn(db));
   db.user.create.mockResolvedValue({ id: "login", memberId: "profile" });
@@ -169,4 +169,17 @@ it("allows passwordless return only on the remembered browser for the matching i
   jar.clear();
   expect((await signInInquiry(form)).error).toBeTruthy();
   expect(createSession).toHaveBeenCalledTimes(1);
+});
+
+it("exports a member consultation only once when submitted twice", async () => {
+  const form = demo();
+  form.delete("area");
+  form.set("password", "private");
+  db.$executeRaw.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+  expect(await requestDiet(form)).toEqual({ created: true });
+  expect(await requestDiet(form)).toEqual({ created: false });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const body = vi.mocked(fetch).mock.calls[0][1]?.body as URLSearchParams;
+  expect(Object.fromEntries(body)).toEqual(JSON.parse(db.$executeRaw.mock.calls[0][2]));
+  expect(body.has("password")).toBe(false);
 });

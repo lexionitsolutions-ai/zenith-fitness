@@ -29,15 +29,34 @@ function refresh() {
   ])
     revalidatePath(path);
 }
+function scheduleDietExport(answers: Record<string, string>) {
+  after(async () => {
+    try {
+      const response = await fetch(GOOGLE_APPS_SCRIPT_URL, {
+        method: "POST",
+        body: new URLSearchParams(answers),
+        signal: AbortSignal.timeout(20000),
+      });
+      // Apps Script can report a failed append in an HTTP 200 response.
+      if (!response.ok || (await response.json())?.success !== true)
+        console.error("Free diet Sheets export rejected", response.status);
+    } catch {
+      console.error("Free diet Sheets export failed");
+    }
+  });
+}
+
 export async function requestDiet(data: FormData) {
   const { memberId } = await requireActiveRole(["MEMBER"]);
   if (!memberId || !(await consultationProfile(memberId))?.eligible)
     return { error: "An active membership or PT assignment is required." };
+  data.delete("password");
   const result = validateAnswers(data);
   if (!result.answers) return { error: result.error };
   const { answers } = result;
   const inserted =
     await prisma.$executeRaw`INSERT INTO zenith_app."DietConsultation" ("memberId",answers) VALUES (${memberId}::uuid,${JSON.stringify(answers)}::jsonb) ON CONFLICT ("memberId") WHERE "sentAt" IS NULL DO NOTHING`;
+  if (inserted === 1) scheduleDietExport(answers);
   refresh();
   return { created: inserted === 1 };
 }
@@ -222,26 +241,7 @@ export async function registerInquiry(data: FormData) {
       await tx.$executeRaw`INSERT INTO zenith_app."DietConsultation" ("memberId", answers) VALUES (${account.memberId}::uuid, ${JSON.stringify(answers)}::jsonb)`;
       return account;
     });
-    // Keep the export alive after the redirect without delaying sign-in.
-    after(async () => {
-      try {
-        const response = await fetch(GOOGLE_APPS_SCRIPT_URL, {
-          method: "POST",
-          body: new URLSearchParams(answers),
-          signal: AbortSignal.timeout(20000),
-        });
-        if (
-          !response.ok ||
-          response.headers.get("content-type")?.includes("text/html")
-        )
-          console.error(
-            "Free diet Sheets export returned an unexpected response",
-            response.status,
-          );
-      } catch {
-        console.error("Free diet Sheets export failed");
-      }
-    });
+    scheduleDietExport(answers);
     await rememberInquiryDevice(user);
     await createSession({
       userId: user.id,
