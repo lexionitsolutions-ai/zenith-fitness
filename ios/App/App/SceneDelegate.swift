@@ -13,6 +13,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = ZenithBridgeViewController()
         window?.makeKeyAndVisible()
+        #if targetEnvironment(simulator)
+        UserDefaults.standard.set(true, forKey:"simStarted")
+        if ProcessInfo.processInfo.arguments.contains("-testvoice") {
+            _ = MealShortcut.enqueue(URL(string:"zenithfitness://voice")!)
+            DispatchQueue.main.asyncAfter(deadline:.now()+18) {
+                UIApplication.shared.open(URL(string:"zenithfitness://meal")!)
+            }
+        }
+        #endif
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }

@@ -42,3 +42,22 @@ xcrun simctl install "$device" "$out/Preview.app"
 xcrun simctl launch "$device" com.zenithfitness.widgetpreview
 sleep 4
 xcrun simctl io "$device" screenshot "$out/iphone-widget-native-preview.png"
+
+node scripts/scene-fixture.cjs > "$out/routes.log" 2>&1 &
+server=$!
+trap 'kill "$server" || true; cat "$out/routes.log"' EXIT
+app=output/ios-steps-qa/DerivedData/Build/Products/Debug-iphonesimulator/App.app
+/usr/libexec/PlistBuddy -c 'Print :server:url' "$app/capacitor.config.json" || true
+xcrun simctl install "$device" "$app"
+xcrun simctl launch "$device" com.zenithfitness.app -testvoice
+sleep 36
+xcrun simctl spawn "$device" defaults read com.zenithfitness.app simStarted || true
+xcrun simctl spawn "$device" defaults read com.zenithfitness.app zenithMealLaunch || true
+for mode in voice meal; do
+  grep -q "PASS $mode" "$out/routes.log" || xcrun simctl openurl "$device" "zenithfitness://$mode"
+  for attempt in {1..15}; do
+    grep -q "PASS $mode" "$out/routes.log" && break
+    sleep 1
+  done
+  grep -q "PASS $mode" "$out/routes.log"
+done
