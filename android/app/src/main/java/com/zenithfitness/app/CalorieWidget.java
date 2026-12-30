@@ -10,10 +10,10 @@ public class CalorieWidget extends AppWidgetProvider {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         new CalorieWidget().onUpdate(context, manager, manager.getAppWidgetIds(new ComponentName(context, CalorieWidget.class)));
     }
-    private PendingIntent open(Context c, boolean voice) {
+    private PendingIntent open(Context c) {
         Intent i = new Intent(c, MainActivity.class).setAction("com.zenithfitness.app.MEAL")
-            .putExtra("voice",voice).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        return PendingIntent.getActivity(c, voice?1:0, i, PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     }
     @Override public void onUpdate(Context c, AppWidgetManager manager, int[] ids) {
         JSONObject data = new JSONObject();
@@ -28,9 +28,21 @@ public class CalorieWidget extends AppWidgetProvider {
         String hint = !active ? "Open Zenith to refresh" : data.optBoolean("caloriesPending") ? "Estimates pending" :
             goal==0 ? "Logged today" : Math.abs(goal-kcal)+(goal>=kcal?" left":" over")+" / "+goal+" kcal";
         view.setTextViewText(R.id.calorie_remaining,hint);
-        view.setOnClickPendingIntent(R.id.calorie_root,open(c,false));
-        view.setOnClickPendingIntent(R.id.calorie_meal,open(c,false));
-        view.setOnClickPendingIntent(R.id.calorie_voice,open(c,true));
+        view.setOnClickPendingIntent(R.id.calorie_root,open(c));
+        view.setOnClickPendingIntent(R.id.calorie_meal,open(c));
+        org.json.JSONArray grams = active ? data.optJSONArray("macroGrams") : null;
+        int[] fields = {R.id.macro_0, R.id.macro_1, R.id.macro_2, R.id.macro_3};
+        String[] labels = {"P", "C", "Fat", "Fibre"};
+        String[] names = {"Protein", "Carbs", "Fat", "Fibre"};
+        for (int i = 0; i < fields.length; i++) {
+            String amount = grams == null ? "" : grams.optString(i, "");
+            view.setViewVisibility(fields[i], amount.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
+            view.setTextViewText(fields[i], labels[i] + " " + amount + "g");
+            view.setContentDescription(fields[i], names[i] + " " + amount + " grams");
+        }
+        if (active && data.optBoolean("macrosPartial")) {
+            view.setTextViewText(R.id.calorie_remaining, hint + " (partial)");
+        }
         for(int id:ids) manager.updateAppWidget(id,view);
     }
 }

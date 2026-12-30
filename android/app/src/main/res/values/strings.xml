@@ -7,5 +7,5 @@
     <string name="default_notification_channel_id">zenith_updates</string>
     <string name="default_notification_channel_name">Zenith Updates</string>
     <string name="widget_description">Gym streak and steps today</string>
-    <string name="calorie_description">Daily calories and meal logging</string>
+    <string name="calorie_description">Daily calories, macro targets and meal logging</string>
 </resources>

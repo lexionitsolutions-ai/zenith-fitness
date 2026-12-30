@@ -6,7 +6,7 @@ import android.os.Bundle;
 public class MainActivity extends BridgeActivity {
     private void captureMeal(android.content.Intent intent){
         if(intent!=null && "com.zenithfitness.app.MEAL".equals(intent.getAction())){
-            getSharedPreferences("zenith_widget",0).edit().putString("launch",intent.getBooleanExtra("voice",false)?"voice":"meal").apply();
+            getSharedPreferences("zenith_widget",0).edit().putString("launch","meal").apply();
             intent.setAction(null);
         }
     }
