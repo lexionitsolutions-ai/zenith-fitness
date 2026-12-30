@@ -106,7 +106,7 @@ struct RecordZenithMeal: AudioRecordingIntent, LiveActivityIntent {
     init() {}
     init(stop: Bool) { self.stop = stop }
     @MainActor func perform() async throws -> some IntentResult {
-        #if canImport(Capacitor)
+        #if ZENITH_APP
         if stop { await MealRecorder.shared.finish() }
         else { await MealRecorder.shared.start() }
         #endif
