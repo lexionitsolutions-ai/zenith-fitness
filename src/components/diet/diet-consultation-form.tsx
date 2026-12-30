@@ -18,7 +18,6 @@ import {
   UserRound,
 } from "lucide-react";
 
-import { GOOGLE_APPS_SCRIPT_URL } from "@/lib/diet-export";
 const ZENITH_WHATSAPP_NUMBER = "919272112745";
 const PAID_CONSULTATION_WHATSAPP_NUMBER = "918999699811";
 const PAID_CONSULTATION_MESSAGE =
@@ -286,11 +285,6 @@ export function DietConsultationForm({
       }
       return;
     }
-    const payload = new URLSearchParams();
-    for (const [key, value] of data.entries()) {
-      if (key !== "medicalHistory") payload.append(key, String(value));
-    }
-    payload.append("medicalHistory", checkedMedical.join(", "));
 
     setStatus("loading");
     setMessage("");
@@ -303,12 +297,6 @@ export function DietConsultationForm({
       setStatus("success");
       if (!saved.created) return;
       setSubmittedName(String(data.get("fullName")).trim());
-      // Preserve the existing consultation export without making delivery depend on it.
-      void fetch(GOOGLE_APPS_SCRIPT_URL, {
-        method: "POST",
-        body: payload,
-        keepalive: true,
-      }).catch(() => {});
     } catch (error) {
       setStatus("error");
       setMessage(
