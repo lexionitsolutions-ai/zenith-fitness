@@ -80,6 +80,12 @@ export async function save(_: string, f: FormData) {
         const description = String(f.get("description") || "").trim();
         if (!description || description.length > 12000)
           return "Enter a meal up to 12,000 characters.";
+        const recording = f.get("recordingId");
+        if (
+          recording !== null &&
+          !z.string().uuid().safeParse(recording).success
+        )
+          return "Invalid recording.";
         const prepared = prepareMeal(
           description,
           await customFoods(description),
@@ -115,7 +121,13 @@ export async function save(_: string, f: FormData) {
           data: {
             meals: f.has("mealId")
               ? { update: { where: { id, day }, data } }
-              : { create: { ...data, day } },
+              : {
+                  create: {
+                    ...data,
+                    day,
+                    ...(typeof recording === "string" ? { id: recording } : {}),
+                  },
+                },
           },
         });
         const mealId = pending && saved.meals?.[0]?.id;

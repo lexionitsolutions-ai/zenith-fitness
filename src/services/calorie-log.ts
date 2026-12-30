@@ -1,8 +1,10 @@
+import { available } from "./pt-gemini";
+import { macroTotals } from "./meal-macros";
 import { prisma } from "@/lib/database/prisma";
 import { consultationProfile, memberPlan } from "./diet-request";
 import { parsePlan } from "@/lib/diet-plan";
 import { today } from "@/app/diet-logging/dates";
-import { pendingJob } from "./pt-pending";
+import { pendingJob, readable } from "./pt-pending";
 
 export function intake(text: string | null) {
   const value =
@@ -43,7 +45,19 @@ export async function calorieSnapshot(memberId: string) {
     },
   });
   const meals = log?.meals ?? [];
+  const { values, partial } = macroTotals(
+    meals.map((m) => readable(m.breakdown)),
+  );
   return {
+    voiceEligible: available(access.birthDate),
+    macroGrams: values.map((value, i) => {
+      const target = access.macros[i]?.[1]
+        ?.replace(/\s*(?:grams?|gm|g)\b/gi, "")
+        .trim();
+      const amount = value == null ? "-" : String(Math.round(value));
+      return target ? amount + "/" + target : amount;
+    }),
+    macrosPartial: partial,
     calories: meals.reduce((sum, m) => sum + m.kcal, 0),
     calorieTarget: access.kcal || (access.pt ? log?.targets[0]?.kcal : 0) || 0,
     caloriesPending: meals.some((m) => !!pendingJob(m.breakdown)),

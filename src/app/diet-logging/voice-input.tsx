@@ -214,7 +214,17 @@ export function VoiceInput({
             <Mic size={17} />
             {open && ai && canRecord ? "Start recording" : "Voice log"}
           </button>
-          {ai && canRecord && <span className="ml-2 text-xs text-white/60">30s max &middot; Gemini</span>}
+          {ai && canRecord && (
+            <span className="ml-2 text-xs text-white/60">
+              30s max &middot; Gemini
+            </span>
+          )}
+          {ai && canRecord && Capacitor.getPlatform() === "ios" && (
+            <p className="text-xs text-white/60">
+              On the iOS 18+ widget, Stop saves your meal automatically. Gemini
+              processes the audio.
+            </p>
+          )}
           {open && (!ai || !canRecord || status) && (
             <div className="flex gap-2">
               <input
@@ -278,7 +288,7 @@ function Wave({ stream }: { stream: MediaStream }) {
           bars.push(Math.min(76, 2 + peak * 1.7));
           ctx.clearRect(0, 0, 600, 80);
           ctx.fillStyle = "#235445";
-          for (let x = 0; x < 600; x += 10) ctx.fillRect(x,39,6,2);
+          for (let x = 0; x < 600; x += 10) ctx.fillRect(x, 39, 6, 2);
           ctx.fillStyle = "#61e3a3";
           bars.forEach((h, i) => ctx.fillRect(10 * i, 40 - h / 2, 6, h));
         }

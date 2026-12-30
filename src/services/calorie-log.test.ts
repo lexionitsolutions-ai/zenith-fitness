@@ -51,3 +51,21 @@ it("keeps the private log separate from the PT assignment", async () => {
   expect(snapshot).toMatchObject({ calories: 210, calorieTarget: 2150 });
   expect(JSON.stringify(snapshot)).not.toContain("private meal text");
 });
+it("returns only rounded nutrient amounts and plan ranges for the widget", async () => {
+  mocks.profile.mockResolvedValue({
+    active: true,
+    member: { admissionId: "ZF-1", ptPlans: [] },
+  });
+  mocks.plan.mockResolvedValue({
+    plan: "DAILY MACRONUTRIENT TARGET\nProtein: 145-160 g\nCarbs: 235-250 g\nFat: 60-65 g\nFibre: 30-35 g",
+  });
+  mocks.log.mockResolvedValue({
+    meals: [{ kcal: 155, breakdown: "Egg (~100 g)" }],
+  });
+  expect((await calorieSnapshot("member"))?.macroGrams).toEqual([
+    "13/145-160",
+    "1/235-250",
+    "11/60-65",
+    "0/30-35",
+  ]);
+});
