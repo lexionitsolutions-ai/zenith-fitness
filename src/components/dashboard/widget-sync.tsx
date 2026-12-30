@@ -85,6 +85,7 @@ export function WidgetSync() {
       }
     };
     window.addEventListener("meal-saved", refresh);
+    window.addEventListener("meal-permission-granted", refresh);
     void refresh();
     const timer = setInterval(() => void refresh(), 30000);
     const visible = () => void refresh();
@@ -96,6 +97,7 @@ export function WidgetSync() {
       window.removeEventListener("focus", launch);
       document.removeEventListener("visibilitychange", launch);
       window.removeEventListener("meal-saved", refresh);
+      window.removeEventListener("meal-permission-granted", refresh);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", visible);
     };

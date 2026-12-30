@@ -154,6 +154,7 @@ export function VoiceInput({
           );
       };
       r.start();
+      window.dispatchEvent(new Event("meal-permission-granted"));
       setStreaming(stream);
       setStatus("");
 
