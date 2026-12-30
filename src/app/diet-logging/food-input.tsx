@@ -35,7 +35,7 @@ export function FoodInput({
     return () => form?.removeEventListener("reset", reset);
   }, []);
   return (
-    <div ref={container} className="space-y-2">
+    <div ref={container} className="meal-fields space-y-2">
       <input
         type="hidden"
         name="description"

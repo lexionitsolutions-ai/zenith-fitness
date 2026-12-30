@@ -11,6 +11,7 @@ export type Food = {
   protein?: number;
   carbs?: number;
   fat?: number;
+  fibre?: number;
   cup?: number;
   measures?: Partial<Record<string, number>>;
 };
@@ -362,9 +363,12 @@ export function calculate(row: Food, portion: ReturnType<typeof parsePortion>) {
       ")",
     ...(row.protein != null && row.carbs != null && row.fat != null
       ? {
-          macros: [row.protein, row.carbs, row.fat].map((n) =>
-            Number(((n * grams) / 100).toFixed(2)),
-          ),
+          macros: [
+            row.protein,
+            row.carbs,
+            row.fat,
+            ...(row.fibre == null ? [] : [row.fibre]),
+          ].map((n) => Number(((n * grams) / 100).toFixed(2))),
         }
       : {}),
     kcal: Math.round((grams * row.kcal) / 100),

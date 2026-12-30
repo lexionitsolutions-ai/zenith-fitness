@@ -5,15 +5,15 @@ from urllib.request import urlopen
 base=Path("src/services")
 z=zipfile.ZipFile(sys.argv[1])
 nutrients={}
-ids=["1003","1005","1004"]
+ids=["1003","1005","1004","1079"]
 with z.open(next(n for n in z.namelist() if n.endswith("/food_nutrient.csv"))) as f:
     for row in csv.DictReader(io.TextIOWrapper(f,encoding="utf-8-sig")):
         if row["nutrient_id"] in ids:
             nutrients.setdefault(int(row["fdc_id"]),{})[row["nutrient_id"]]=float(row["amount"])
 data={}
 for name,_,key,*rest in json.loads((base/"pt-usda.json").read_text(encoding="utf8")):
-    if len(nutrients.get(key,{}))==3:
-        data[name.lower()]=[nutrients[key][i] for i in ids]
+    if all(i in nutrients.get(key,{}) for i in ids[:3]):
+        data[name.lower()]=[nutrients[key][i] for i in ids if i in nutrients[key]]
 indian={r["name"].lower():r for r in json.loads((base/"pt-india.json").read_text(encoding="utf8"))}
 for row in json.load(urlopen("https://raw.githubusercontent.com/prabhubng/indian-nutrition-data/main/foods-simple.json")):
     name=re.sub(r"[\s,;+]+"," ",row["name"]).strip().lower()

@@ -2,10 +2,10 @@
 import { DownloadPlan } from "./download-plan";
 import { ArrowRight, ChevronDown } from "lucide-react";
 
-export function PlanCard({ plan: p }: { plan: DietPlan }) {
+export function PlanCard({ plan: p, mealsOnly=false }: { plan: DietPlan; mealsOnly?:boolean }) {
   return (
     <section className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
-      <div className="overflow-hidden rounded-3xl border border-[#dabc5a]/40 bg-gradient-to-br from-[#173c31] to-[#0c1b17] shadow-lg">
+      {!mealsOnly && <div className="overflow-hidden rounded-3xl border border-[#dabc5a]/40 bg-gradient-to-br from-[#173c31] to-[#0c1b17] shadow-lg">
         <div className="p-5">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-[#e5c553]">
             Zenith Fitness · {p.target ? "Daily target" : "Diet plan"}
@@ -46,10 +46,10 @@ export function PlanCard({ plan: p }: { plan: DietPlan }) {
             {[p.goal, p.duration].filter(Boolean).join(" · ")}
           </p>
         </div>}
-      </div>
+      </div>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-bold">{p.meals.length ? "Daily meals" : "Diet plan"}</h2>
-        <DownloadPlan plan={p} />
+        {!mealsOnly && <DownloadPlan plan={p} />}
       </div>
       <div className="space-y-3">
         {p.meals.map((m, i) => (

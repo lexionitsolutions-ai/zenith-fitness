@@ -15,8 +15,7 @@ export function VoiceInput({
   const [open, setOpen] = useState(false),
     [text, setText] = useState(""),
     [status, setStatus] = useState(""),
-    [busy, setBusy] = useState(false),
-    [recording, setRecording] = useState(false);
+    [busy, setBusy] = useState(false);
   const [canRecord, setCanRecord] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const [android, setAndroid] = useState(false);
@@ -144,7 +143,7 @@ export function VoiceInput({
         r.stream.getTracks().forEach((t) => t.stop());
         locked.current = false;
         setStreaming(null);
-        setRecording(false);
+
         if (alive.current)
           void parse(
             new File(chunks, "meal", {
@@ -157,7 +156,7 @@ export function VoiceInput({
       r.start();
       setStreaming(stream);
       setStatus("");
-      setRecording(true);
+
       const timeout = setTimeout(() => {
         if (r.state === "recording") r.stop();
       }, 30000);
@@ -173,80 +172,72 @@ export function VoiceInput({
   }
   if (android) return null;
   return (
-    <div ref={box} className="space-y-2">
-      <button
-        type="button"
-        disabled={busy || recording}
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-          setStatus("");
-          if (!open && ai && canRecord) void record();
-          setText("");
-        }}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-200/40 px-4 font-bold text-amber-200"
-      >
-        <Mic size={17} /> {open ? "Voice log open" : "Voice log"}
-      </button>
-      {open && (
-        <div className="space-y-3 rounded-xl bg-black/20 p-3">
-          <p className="text-sm">
-            Say your full meal in Marathi, Hindi or English. Include each
-            quantity.
-          </p>
-          {ai && !canRecord ? (
-            <p className="text-sm text-amber-200">
-              Tap the box below and use your keyboard microphone, then tap Add
-              foods from text. Direct recording requires the latest app update.
-              Complex descriptions go to Google Gemini.
-            </p>
-          ) : ai ? (
-            <>
-              <p className="text-xs text-white/60">
-                Google Gemini processes recordings and complex descriptions. Say
-                food details only.
-              </p>
-              {streaming && <Wave stream={streaming} />}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={record}
-                className={
-                  "min-h-12 w-full rounded-xl px-4 font-bold " +
-                  (recording
-                    ? "bg-red-600 text-white"
-                    : "bg-amber-300 text-black")
-                }
-              >
-                {recording ? "Stop & transcribe" : "Start recording (30 sec)"}
-              </button>
-            </>
-          ) : (
-            <p className="text-xs">
-              Use your keyboard microphone for dictation. AI recording is
-              unavailable on this account.
-            </p>
-          )}
-          <textarea
-            placeholder="एक चपाती दोन केळी आणि पाच अंडी"
-            aria-label="Meal description"
-            maxLength={1500}
-            className="w-full rounded-xl bg-black/30 p-3"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
+    <div ref={box} className="voice-control space-y-2">
+      {streaming ? (
+        <div
+          data-recording
+          className="flex items-center gap-3 rounded-2xl border border-emerald-300/20 bg-black/25 p-2 pl-3"
+        >
+          <Wave stream={streaming} />
           <button
             type="button"
-            disabled={!text.trim() || recording || busy}
-            onClick={() => parse(text)}
-            className="font-bold text-amber-200 disabled:opacity-40"
+            onClick={record}
+            aria-label="Stop and transcribe"
+            className="flex min-h-11 items-center gap-2 rounded-full bg-rose-500 px-4 text-sm font-bold text-white"
           >
-            Add foods from text
+            <span className="size-3 rounded-sm bg-white" />
+            Stop
           </button>
         </div>
+      ) : busy ? (
+        <div
+          data-recording
+          className="flex items-center gap-2 text-sm text-amber-200"
+        >
+          <Mic size={16} />
+          {status}
+        </div>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setStatus("");
+              setText("");
+              if (ai && canRecord) {
+                setOpen(true);
+                void record();
+              } else setOpen(!open);
+            }}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-amber-200/10 px-4 text-sm font-bold text-amber-200"
+          >
+            <Mic size={17} />
+            {open && ai && canRecord ? "Start recording" : "Voice log"}
+          </button>
+          {ai && canRecord && <span className="ml-2 text-xs text-white/60">30s max &middot; Gemini</span>}
+          {open && (!ai || !canRecord || status) && (
+            <div className="flex gap-2">
+              <input
+                aria-label="Dictate a meal"
+                placeholder="Use keyboard dictation"
+                maxLength={1500}
+                className="min-w-0 flex-1 rounded-xl bg-black/30 p-2"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+              <button
+                type="button"
+                disabled={!text.trim()}
+                onClick={() => parse(text)}
+                className="text-sm font-bold text-amber-200 disabled:opacity-40"
+              >
+                Add
+              </button>
+            </div>
+          )}
+        </>
       )}
-      {!open && text && <p className="text-sm text-white/70">{text}</p>}
-      {status && (
+      {!busy && status && (
         <p role="status" className="text-sm text-amber-100">
           {status}
         </p>
@@ -272,7 +263,7 @@ function Wave({ stream }: { stream: MediaStream }) {
       analyser.fftSize = 1024;
       audio.createMediaStreamSource(stream).connect(analyser);
       const samples = new Uint8Array(analyser.fftSize);
-      const bars = Array<number>(60).fill(2);
+      const bars: number[] = [];
       const ctx = canvas.current!.getContext("2d")!;
       let last = 0;
       function draw(now: number) {
@@ -283,9 +274,11 @@ function Wave({ stream }: { stream: MediaStream }) {
             (p, v) => Math.max(p, Math.abs(v - 128)),
             0,
           );
-          bars.shift();
+          if (bars.length === 60) bars.shift();
           bars.push(Math.min(76, 2 + peak * 1.7));
           ctx.clearRect(0, 0, 600, 80);
+          ctx.fillStyle = "#235445";
+          for (let x = 0; x < 600; x += 10) ctx.fillRect(x,39,6,2);
           ctx.fillStyle = "#61e3a3";
           bars.forEach((h, i) => ctx.fillRect(10 * i, 40 - h / 2, 6, h));
         }
@@ -302,9 +295,9 @@ function Wave({ stream }: { stream: MediaStream }) {
     };
   }, [stream]);
   return (
-    <div className="rounded-xl bg-black/30 p-3">
-      <div className="flex items-center gap-2 font-bold">
-        <span className="h-3 w-3 animate-pulse rounded-full bg-red-500" />
+    <div className="min-w-0 flex-1">
+      <div className="flex items-center gap-2 text-xs font-semibold">
+        <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
         Listening
         <span className="ml-auto tabular-nums">
           0:{String(seconds).padStart(2, "0")} / 0:30
@@ -314,7 +307,7 @@ function Wave({ stream }: { stream: MediaStream }) {
         ref={canvas}
         width={600}
         height={80}
-        className="mt-2 w-full"
+        className="mt-1 h-5 w-full"
         aria-hidden="true"
       />
     </div>

@@ -42,10 +42,10 @@ export default async function Page({
                 </a>
               )}
             </div>
-            <Diet where={{ memberId: session.memberId }} day={day} />
+            <Diet where={{ memberId: session.memberId }} day={day} plan={record.plan ? parsePlan(record.plan) : undefined} />
           </section>
         )}
-        {record.plan && (
+        {!active && record.plan && (
           <div className="scroll-mt-24" id="my-plan">
             <p role="status" className="mb-3 font-bold text-amber-200">Your diet plan is ready</p>
             <PlanCard plan={parsePlan(record.plan)} />

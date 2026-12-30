@@ -29,7 +29,10 @@ function lines(rows: Row[]) {
               result.macros[1] +
               " g / F " +
               result.macros[2] +
-              " g"
+              " g" +
+              (result.macros[3] == null
+                ? ""
+                : " / Fibre " + result.macros[3] + " g")
             : "")
         : part + " · Pending",
     )

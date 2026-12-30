@@ -1,3 +1,6 @@
+import type { DietPlan } from "@/lib/diet-plan";
+import { PlanCard } from "@/components/diet/plan-card";
+import { DownloadPlan } from "@/components/diet/download-plan";
 import { macroTotals } from "@/services/meal-macros";
 import { pendingJob, readable } from "@/services/pt-pending";
 import { RetryEstimate } from "./retry";
@@ -64,10 +67,12 @@ export function Target({
 export async function Diet({
   where,
   trainer = false,
+  plan,
   day,
 }: {
   where: { id: string; trainerId: string } | { memberId: string };
   trainer?: boolean;
+  plan?: DietPlan;
   day?: string;
 }) {
   const now = today();
@@ -192,14 +197,19 @@ export async function Diet({
       {retry && ai && (
         <RetryEstimate id={retry.id} planId={planId} next={retry.next} />
       )}
-      <section className={card}>
-        <p>
+      <section
+        className={
+          card +
+          " bg-gradient-to-br from-[#173c31] to-[#0c1b17] border-amber-300/30"
+        }
+      >
+        <p className="text-xs font-bold uppercase tracking-widest text-amber-200">
           {date === now ? "Today" : date} · {t.goal}
         </p>
         <h2 className="text-2xl font-bold">
           {pendingDays.has(date) && "So far · "}
-          {total}
-          {t.kcal ? " / " + t.kcal : ""} kcal
+          {total.toLocaleString("en-IN")}
+          {t.kcal ? " / " + t.kcal.toLocaleString("en-IN") : ""} kcal
         </h2>
         {t.kcal > 0 && (
           <>
@@ -233,44 +243,90 @@ export async function Diet({
           </>
         )}
         {editable && (
-          <div className="my-4 space-y-2 border-t border-white/10 pt-3">
-            <b>Macronutrient targets</b>
-            {["Protein", "Carbohydrates", "Fat"].map((label, i) => {
-              const goal = access?.macros[i]?.[1]
-                ?.replace(/\s*(?:g|gm|grams?)\b/gi, "")
-                .replace(/\/day/i, "")
-                .trim();
-              return (
-                <div key={label} className="flex justify-between gap-2 text-sm">
-                  <span>{label}</span>
-                  <strong className="text-amber-200">
-                    {nutrients.values[i]}
-                    {goal ? " / " + goal + " g" : " g (no target)"}
-                  </strong>
+          <>
+            {plan?.maintenance && (
+              <p className="text-xs text-white/65">
+                Maintenance {plan.maintenance}/day
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[
+                "Protein",
+                "Carbohydrates",
+                "Healthy fats",
+                "Dietary fibre",
+              ].map((label, i) => {
+                const target = plan?.macros[i]?.[1] || access?.macros[i]?.[1];
+                const amount = nutrients.values[i];
+                return (
+                  <div
+                    key={label}
+                    className="rounded-2xl bg-black/25 px-3 py-2.5"
+                  >
+                    <div className="text-xs text-white/75">
+                      {["\u{1F969}", "\u{1F35A}", "\u{1F951}", "\u{1F957}"][i]}{" "}
+                      {label}
+                    </div>
+                    <div className="mt-1 text-sm font-semibold tabular-nums">
+                      <strong className="text-base text-emerald-300">
+                        {amount ?? "-"}
+                      </strong>
+                      {target ? " / " + target : " g"}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {plan &&
+              (plan.current || plan.weight || plan.goal || plan.duration) && (
+                <div className="border-t border-white/10 pt-3">
+                  {(plan.current || plan.weight) && (
+                    <div className="flex items-center justify-between text-sm">
+                      <div>
+                        <span className="block text-xs text-white/65">
+                          Current weight
+                        </span>
+                        <b>{plan.current || "-"}</b>
+                      </div>
+                      <span className="text-amber-300">&rarr;</span>
+                      <div className="text-right">
+                        <span className="block text-xs text-white/65">
+                          Target weight
+                        </span>
+                        <b className="text-amber-200">{plan.weight || "-"}</b>
+                      </div>
+                    </div>
+                  )}
+                  <p className="mt-1 text-xs text-white/70">
+                    {[plan.goal, plan.duration].filter(Boolean).join(" / ")}
+                  </p>
                 </div>
-              );
-            })}
-            <p className="text-xs text-white/70">
-              {nutrients.partial
-                ? "Partial estimates. Some foods have no macro data yet."
-                : "Estimated from today's logged portions."}
-            </p>
-          </div>
+              )}
+          </>
         )}
-        <small>Estimated calories · Times in IST</small>
+        <p className="text-xs text-white/60">
+          {nutrients.partial
+            ? "Partial estimates. Some nutrients unavailable."
+            : "Estimated intake."}{" "}
+          Times in IST
+        </p>
       </section>
+      {plan && (
+        <div className="flex justify-end">
+          <DownloadPlan plan={plan} />
+        </div>
+      )}
       {editable && (
         <section id="log-meal" className={card + " scroll-mt-24"}>
-          <b>Meal {selected.length + 1}</b>
-          <p className="text-sm text-white/70">
-            Log one food at a time. Enter the quantity in the first box (1 bowl)
-            and the food in the second (rice).
-          </p>
-          <p className="text-xs text-white/70">
-            iPhone users, update Zenith for voice logging. Not yet available on Android.
-          </p>
+          <b>Log meal {selected.length + 1}</b>
           {editor()}
+          <p className="update-note text-xs text-white/60">
+            iPhone users, update Zenith for voice logging. Not yet on Android.
+          </p>
         </section>
+      )}
+      {selected.length > 0 && (
+        <h2 className="text-lg font-bold">Saved meals</h2>
       )}
       {selected.map((m, i) => (
         <article key={m.id} className={card}>
@@ -312,6 +368,11 @@ export async function Diet({
           )}
         </article>
       ))}
+      {plan && (
+        <div id="my-plan" className="scroll-mt-24">
+          <PlanCard plan={plan} mealsOnly />
+        </div>
+      )}
       <section className={card}>
         <div className="flex justify-between">
           <b>History · {month}</b>
