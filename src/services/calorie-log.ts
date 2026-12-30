@@ -23,6 +23,7 @@ export async function loggingAccess(memberId: string) {
     id: pt?.id ?? memberId,
     pt: !!pt,
     kcal: intake(plan),
+    macros: plan ? parsePlan(plan).macros : [],
     birthDate: profile.member.birthDate,
   };
 }

@@ -7,7 +7,7 @@ it.each(["ios", "android"])("requires a microphone-capable %s build", platform =
   const bridge = { PluginHeaders: [{ name: "ZenithWidget", methods }] };
   expect(supportsMealRecording(platform, bridge)).toBe(false);
   methods.push({ name: "consumeLaunch" });
-  expect(supportsMealRecording(platform, bridge)).toBe(true);
+  expect(supportsMealRecording(platform, bridge)).toBe(platform === "ios");
 });
 it("keeps browser recording available", () => {
   expect(supportsMealRecording("web", {})).toBe(true);

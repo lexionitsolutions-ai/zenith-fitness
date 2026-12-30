@@ -5,18 +5,32 @@ import { estimate } from "./pt-calories";
 export const pendingPrefix = "pending-meal-v1:";
 type Row = {
   part: string;
-  result?: { food: string; kcal: number };
+  result?: { food: string; kcal: number; macros?: number[] };
   attempts: number;
 };
 type Job = { rows: Row[]; next: number; revision: string };
 export function pendingJob(text: string): Job | null {
-  return text.startsWith(pendingPrefix) ? JSON.parse(text.slice(pendingPrefix.length)) : null;
+  return text.startsWith(pendingPrefix)
+    ? JSON.parse(text.slice(pendingPrefix.length))
+    : null;
 }
 function lines(rows: Row[]) {
   return rows
     .map(({ part, result }) =>
       result
-        ? result.food + " · " + result.kcal + " kcal"
+        ? result.food +
+          " · " +
+          result.kcal +
+          " kcal" +
+          (result.macros
+            ? " - P " +
+              result.macros[0] +
+              " g / C " +
+              result.macros[1] +
+              " g / F " +
+              result.macros[2] +
+              " g"
+            : "")
         : part + " · Pending",
     )
     .join("\n");
@@ -30,7 +44,8 @@ export function snapshot(rows: Row[], next = 0) {
     kcal: rows.reduce((sum, row) => sum + (row.result?.kcal ?? 0), 0),
     breakdown: rows.every((row) => row.result)
       ? lines(rows)
-      : pendingPrefix + JSON.stringify({ rows, next, revision: crypto.randomUUID() }),
+      : pendingPrefix +
+        JSON.stringify({ rows, next, revision: crypto.randomUUID() }),
   };
 }
 export function prepareMeal(description: string, custom: Food[]) {

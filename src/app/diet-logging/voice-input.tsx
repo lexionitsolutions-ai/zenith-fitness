@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { supportsMealRecording } from "./recording-support";
+import { Capacitor } from "@capacitor/core";
 import { Mic } from "lucide-react";
 import { spokenItems, type Item } from "@/lib/meal-speech";
 
@@ -18,11 +19,20 @@ export function VoiceInput({
     [recording, setRecording] = useState(false);
   const [canRecord, setCanRecord] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
+  const [android, setAndroid] = useState(false);
+  const locked = useRef(false);
+  const [streaming, setStreaming] = useState<MediaStream | null>(null);
   const alive = useRef(true);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     alive.current = true;
+    setAndroid(Capacitor.getPlatform() === "android");
     setCanRecord(supportsMealRecording());
+    const pause = () => {
+      const r = recorder.current;
+      if (document.hidden && r?.state === "recording") r.stop();
+    };
+    document.addEventListener("visibilitychange", pause);
     const form = box.current?.closest("form");
     const reset = () => {
       setOpen(false);
@@ -30,14 +40,33 @@ export function VoiceInput({
       setText("");
     };
     form?.addEventListener("reset", reset);
-    const shortcut = (event: Event) => {
-      if (recorder.current?.state !== "recording")
-        setOpen((event as CustomEvent<boolean>).detail);
-    };
+    function launch(voice: boolean) {
+      if (locked.current) return;
+      if (Capacitor.getPlatform() === "android") voice = false;
+      setOpen(voice);
+      setStatus("");
+      box.current?.closest("section")?.scrollIntoView();
+      if (voice && ai && supportsMealRecording()) void record();
+      else if (!voice)
+        form
+          ?.querySelector<HTMLInputElement>("input[placeholder='1 bowl']")
+          ?.focus({ preventScroll: true });
+    }
+    const shortcut = (event: Event) =>
+      launch((event as CustomEvent<boolean>).detail);
     window.addEventListener("meal-shortcut", shortcut);
-    if (new URLSearchParams(location.search).get("voice") === "1")
-      setOpen(true);
+    const mode = new URLSearchParams(location.search).get("voice");
+    const init = requestAnimationFrame(() => {
+      const tapped = Number(sessionStorage.getItem("mealVoiceTap"));
+      sessionStorage.removeItem("mealVoiceTap");
+      if (mode === null) return;
+      history.replaceState(history.state, "", "/diet-logging#log-meal");
+      if (mode === "1" && Date.now() - tapped > 30000) setOpen(true);
+      else launch(mode === "1");
+    });
     return () => {
+      document.removeEventListener("visibilitychange", pause);
+      cancelAnimationFrame(init);
       window.removeEventListener("meal-shortcut", shortcut);
       form?.removeEventListener("reset", reset);
       alive.current = false;
@@ -50,7 +79,11 @@ export function VoiceInput({
   }, []);
   async function parse(input: File | string) {
     setBusy(true);
-    setStatus("Reading your meal...");
+    setStatus(
+      typeof input === "string"
+        ? "Reading your meal..."
+        : "Transcribing your meal...",
+    );
     try {
       const local = typeof input === "string" && spokenItems(input);
       let items: Item[];
@@ -83,16 +116,20 @@ export function VoiceInput({
   }
   async function record() {
     if (!supportsMealRecording()) return;
-    if (recording) {
+    if (recorder.current?.state === "recording") {
       recorder.current?.stop();
       return;
     }
-    setStatus("");
+    if (locked.current || document.hidden) return;
+    locked.current = true;
+    setStatus("Starting microphone...");
     setBusy(true);
     let stream: MediaStream | undefined;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!alive.current) {
+      if (!alive.current || document.hidden) {
+        setStatus("Tap Start recording to try again.");
+        locked.current = false;
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
@@ -105,18 +142,27 @@ export function VoiceInput({
       r.onstop = () => {
         clearTimeout(timeout);
         r.stream.getTracks().forEach((t) => t.stop());
+        locked.current = false;
+        setStreaming(null);
         setRecording(false);
         if (alive.current)
           void parse(
-            new File(chunks, "meal", { type: r.mimeType.split(";")[0] }),
+            new File(chunks, "meal", {
+              type: (r.mimeType || chunks[0]?.type || "audio/mp4").split(
+                ";",
+              )[0],
+            }),
           );
       };
       r.start();
+      setStreaming(stream);
+      setStatus("");
       setRecording(true);
       const timeout = setTimeout(() => {
         if (r.state === "recording") r.stop();
       }, 30000);
     } catch {
+      locked.current = false;
       stream?.getTracks().forEach((t) => t.stop());
       setStatus(
         "Microphone unavailable. Use your keyboard microphone or type the meal.",
@@ -125,6 +171,7 @@ export function VoiceInput({
       setBusy(false);
     }
   }
+  if (android) return null;
   return (
     <div ref={box} className="space-y-2">
       <button
@@ -134,11 +181,12 @@ export function VoiceInput({
         onClick={() => {
           setOpen(!open);
           setStatus("");
+          if (!open && ai && canRecord) void record();
           setText("");
         }}
         className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-200/40 px-4 font-bold text-amber-200"
       >
-        <Mic size={17} /> Voice log
+        <Mic size={17} /> {open ? "Voice log open" : "Voice log"}
       </button>
       {open && (
         <div className="space-y-3 rounded-xl bg-black/20 p-3">
@@ -148,7 +196,9 @@ export function VoiceInput({
           </p>
           {ai && !canRecord ? (
             <p className="text-sm text-amber-200">
-              Tap the box below and use your keyboard microphone, then tap Add foods from text. Direct recording requires the latest app update. Complex descriptions go to Google Gemini.
+              Tap the box below and use your keyboard microphone, then tap Add
+              foods from text. Direct recording requires the latest app update.
+              Complex descriptions go to Google Gemini.
             </p>
           ) : ai ? (
             <>
@@ -156,13 +206,19 @@ export function VoiceInput({
                 Google Gemini processes recordings and complex descriptions. Say
                 food details only.
               </p>
+              {streaming && <Wave stream={streaming} />}
               <button
                 type="button"
                 disabled={busy}
                 onClick={record}
-                className="min-h-11 rounded-xl bg-amber-300 px-4 font-bold text-black"
+                className={
+                  "min-h-12 w-full rounded-xl px-4 font-bold " +
+                  (recording
+                    ? "bg-red-600 text-white"
+                    : "bg-amber-300 text-black")
+                }
               >
-                {recording ? "Stop and transcribe" : "Record meal (30 sec)"}
+                {recording ? "Stop & transcribe" : "Start recording (30 sec)"}
               </button>
             </>
           ) : (
@@ -195,6 +251,72 @@ export function VoiceInput({
           {status}
         </p>
       )}
+    </div>
+  );
+}
+
+function Wave({ stream }: { stream: MediaStream }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(
+      () => setSeconds((n) => Math.min(30, n + 1)),
+      1000,
+    );
+    let frame = 0,
+      audio: AudioContext | undefined;
+    try {
+      audio = new AudioContext();
+      void audio.resume().catch(() => {});
+      const analyser = audio.createAnalyser();
+      analyser.fftSize = 1024;
+      audio.createMediaStreamSource(stream).connect(analyser);
+      const samples = new Uint8Array(analyser.fftSize);
+      const bars = Array<number>(60).fill(2);
+      const ctx = canvas.current!.getContext("2d")!;
+      let last = 0;
+      function draw(now: number) {
+        if (now - last > 55) {
+          last = now;
+          analyser.getByteTimeDomainData(samples);
+          const peak = samples.reduce(
+            (p, v) => Math.max(p, Math.abs(v - 128)),
+            0,
+          );
+          bars.shift();
+          bars.push(Math.min(76, 2 + peak * 1.7));
+          ctx.clearRect(0, 0, 600, 80);
+          ctx.fillStyle = "#61e3a3";
+          bars.forEach((h, i) => ctx.fillRect(10 * i, 40 - h / 2, 6, h));
+        }
+        frame = requestAnimationFrame(draw);
+      }
+      frame = requestAnimationFrame(draw);
+    } catch {
+      /* Timer and stop remain usable without Web Audio. */
+    }
+    return () => {
+      clearInterval(timer);
+      cancelAnimationFrame(frame);
+      void audio?.close();
+    };
+  }, [stream]);
+  return (
+    <div className="rounded-xl bg-black/30 p-3">
+      <div className="flex items-center gap-2 font-bold">
+        <span className="h-3 w-3 animate-pulse rounded-full bg-red-500" />
+        Listening
+        <span className="ml-auto tabular-nums">
+          0:{String(seconds).padStart(2, "0")} / 0:30
+        </span>
+      </div>
+      <canvas
+        ref={canvas}
+        width={600}
+        height={80}
+        className="mt-2 w-full"
+        aria-hidden="true"
+      />
     </div>
   );
 }

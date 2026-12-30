@@ -1,4 +1,4 @@
-import { mealVoiceEnabled } from "@/lib/meal-voice-enabled";
+import { macroTotals } from "@/services/meal-macros";
 import { pendingJob, readable } from "@/services/pt-pending";
 import { RetryEstimate } from "./retry";
 import { available } from "@/services/pt-gemini";
@@ -125,6 +125,7 @@ export async function Diet({
   const retry = pending[0];
   const ai = available(p.member.birthDate);
   const selected = meals.filter((m) => m.day === date);
+  const nutrients = macroTotals(selected.map((m) => readable(m.breakdown)));
   const target = (d: string) =>
     d === now && access?.kcal
       ? { goal: "Diet plan", kcal: access.kcal }
@@ -231,8 +232,46 @@ export async function Diet({
             </p>
           </>
         )}
+        {editable && (
+          <div className="my-4 space-y-2 border-t border-white/10 pt-3">
+            <b>Macronutrient targets</b>
+            {["Protein", "Carbohydrates", "Fat"].map((label, i) => {
+              const goal = access?.macros[i]?.[1]
+                ?.replace(/\s*(?:g|gm|grams?)\b/gi, "")
+                .replace(/\/day/i, "")
+                .trim();
+              return (
+                <div key={label} className="flex justify-between gap-2 text-sm">
+                  <span>{label}</span>
+                  <strong className="text-amber-200">
+                    {nutrients.values[i]}
+                    {goal ? " / " + goal + " g" : " g (no target)"}
+                  </strong>
+                </div>
+              );
+            })}
+            <p className="text-xs text-white/70">
+              {nutrients.partial
+                ? "Partial estimates. Some foods have no macro data yet."
+                : "Estimated from today's logged portions."}
+            </p>
+          </div>
+        )}
         <small>Estimated calories · Times in IST</small>
       </section>
+      {editable && (
+        <section id="log-meal" className={card + " scroll-mt-24"}>
+          <b>Meal {selected.length + 1}</b>
+          <p className="text-sm text-white/70">
+            Log one food at a time. Enter the quantity in the first box (1 bowl)
+            and the food in the second (rice).
+          </p>
+          <p className="text-xs text-white/70">
+            iPhone users, update Zenith for voice logging. Not yet available on Android.
+          </p>
+          {editor()}
+        </section>
+      )}
       {selected.map((m, i) => (
         <article key={m.id} className={card}>
           <b>
@@ -273,24 +312,6 @@ export async function Diet({
           )}
         </article>
       ))}
-      {editable && (
-        <section id="log-meal" className={card + " scroll-mt-24"}>
-          <b>Meal {selected.length + 1}</b>
-          <p className="text-sm text-white/70">
-            Log one food at a time. Enter the quantity in the first box (1 bowl)
-            and the food in the second (rice).
-          </p>
-          <details className="text-xs text-white/60">
-            <summary>Meal privacy</summary>
-            {access?.pt
-              ? "Your assigned PT trainer can see these meals. "
-              : "Your meals are private from trainers. "}
-            {ai &&
-              (mealVoiceEnabled ? "Google Gemini processes voice clips and unmatched foods, including retries. Google may review them. Leave out personal details." : "Google Gemini processes unmatched foods, including retries. Google may review them. Leave out personal details.")}
-          </details>
-          {editor()}
-        </section>
-      )}
       <section className={card}>
         <div className="flex justify-between">
           <b>History · {month}</b>

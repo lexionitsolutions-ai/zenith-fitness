@@ -1,3 +1,4 @@
+import { VoiceMealLink } from "@/components/dashboard/widget-sync";
 import { mealVoiceEnabled } from "@/lib/meal-voice-enabled";
 import { memberPlan } from "@/services/diet-request";
 import { PlanCard } from "@/components/diet/plan-card";
@@ -107,7 +108,7 @@ async function Calories({ memberId }: { memberId: string }) {
       </p>
       <div className="mt-4 flex gap-4 font-bold text-amber-200">
         <a href="/diet-logging#log-meal">+ Log meal</a>
-        {mealVoiceEnabled && <a href="/diet-logging?voice=1#log-meal">Voice log</a>}
+        {mealVoiceEnabled && <VoiceMealLink />}
       </div>
     </section>
   );

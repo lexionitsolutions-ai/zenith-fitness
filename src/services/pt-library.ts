@@ -8,6 +8,9 @@ export type Food = {
   serving: number;
   liquid: boolean;
   source: string;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
   cup?: number;
   measures?: Partial<Record<string, number>>;
 };
@@ -321,7 +324,8 @@ export function parsePortion(part: string) {
   const rest = part.slice(match?.[0].length || 0).trimStart();
   const first = rest.split(/\s/)[0].toLowerCase();
   const token = first === "glasses" ? "glass" : first.replace(/(?<!s)s$/, "");
-  const unit = token === "watti" ? "wati" : Object.hasOwn(units, token) ? token : "";
+  const unit =
+    token === "watti" ? "wati" : Object.hasOwn(units, token) ? token : "";
   const food = unit ? rest.replace(/^\S+\s*(?:of\s+)?/i, "") : rest;
   return {
     amount,
@@ -356,6 +360,13 @@ export function calculate(row: Food, portion: ReturnType<typeof parsePortion>) {
       Number(grams.toFixed(2)) +
       (row.liquid ? " ml" : " g") +
       ")",
+    ...(row.protein != null && row.carbs != null && row.fat != null
+      ? {
+          macros: [row.protein, row.carbs, row.fat].map((n) =>
+            Number(((n * grams) / 100).toFixed(2)),
+          ),
+        }
+      : {}),
     kcal: Math.round((grams * row.kcal) / 100),
   };
 }
@@ -376,7 +387,8 @@ export function localMeal(input: string, custom: Food[] = []) {
     const row = resolveFood(portion.food, custom);
     if (!row || !portion.amount || portion.amount <= 0) return null;
     const item = calculate(row, portion);
-    if (!Number.isFinite(item.kcal) || item.kcal < 0 || item.kcal > 10000) return null;
+    if (!Number.isFinite(item.kcal) || item.kcal < 0 || item.kcal > 10000)
+      return null;
     items.push(item);
   }
   return items.length ? items : null;
