@@ -1,6 +1,7 @@
 ﻿"use client";
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
+import { ZenithSteps } from "@/lib/steps/native";
 import { Capacitor } from "@capacitor/core";
 import type { DietPlan } from "@/lib/diet-plan";
 import { dietDocument } from "@/lib/diet-pdf";
@@ -34,80 +35,112 @@ async function prepare(plan: DietPlan) {
     dietDocument(plan, image), undefined, undefined,
     fonts.default as unknown as Record<string, string>,
   );
-  const blob = await new Promise<Blob>((resolve) => doc.getBlob(resolve));
-  return new File([blob], filename, { type: "application/pdf" });
+  const base64 = await new Promise<string>((resolve) => doc.getBase64(resolve));
+  const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+  return { base64, file: new File([bytes], filename, { type: "application/pdf" }) };
 }
 
-export function DownloadPlan({ plan }: { plan: DietPlan }) {
-  const [ready, setReady] = useState<{ plan: DietPlan; file: File }>();
+function BrowserDownload({ file }: { file?: File }) {
+  const [copied, setCopied] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
+  const url = new URL("/diet-download", window.location.origin);
+  return (
+    <div className="mt-3 space-y-2 text-sm">
+      {file && typeof navigator.share === "function" && !shareFailed && (
+        <button type="button" className={button} onClick={async () => {
+          try {
+            await navigator.share({ files: [file], title: "Zenith Diet Plan" });
+          } catch (error) {
+            if ((error as Error)?.name !== "AbortError") setShareFailed(true);
+          }
+        }}>Share PDF</button>
+      )}
+      <p>Save your plan in Chrome. Sign in there if prompted, then tap Download PDF.</p>
+      {/* Capacitor keeps same-origin HTTPS links inside the WebView. Only
+          hand off the public path. Vercel redirects it to HTTPS. */}
+      <a className={button} href={"http://" + url.host + url.pathname}>Open browser</a>
+      <p>If the browser does not open, paste this link into Chrome.</p>
+      <p className="select-all break-all">{url.href}</p>
+      <button type="button" className="py-2 font-bold text-amber-200" onClick={async () => {
+        try { await navigator.clipboard.writeText(url.href); setCopied(true); }
+        catch { setCopied(false); }
+      }}>{copied ? "Link copied" : "Copy browser link"}</button>
+    </div>
+  );
+}
+
+export function DownloadPlan({ plan, browserOnly = false }: { plan: DietPlan; browserOnly?: boolean }) {
+  const [ready, setReady] = useState<{ plan: DietPlan; file: File; base64: string }>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [fallback, setFallback] = useState(false);
   const [attempt, retry] = useState(0);
-  // Web Share requires a fresh user gesture, so finish rendering before the tap.
   useEffect(() => {
     let active = true;
     setMessage("");
     setReady(undefined);
-    prepare(plan).then(file => {
-      if (active) setReady({ plan, file });
+    setFallback(false);
+    prepare(plan).then(result => {
+      if (active) setReady({ plan, ...result });
     }).catch(() => {
-      if (active) setMessage("Could not prepare the PDF. Tap to retry.");
+      if (active) {
+        setMessage("Could not prepare the PDF. Tap to retry.");
+        setFallback(Capacitor.getPlatform() === "android");
+      }
     });
     return () => { active = false; };
   }, [plan, attempt]);
 
-  const file = ready?.plan === plan ? ready.file : undefined;
+  const pdf = ready?.plan === plan ? ready : undefined;
   async function download() {
-    if (!file) { retry(n => n + 1); return; }
+    if (!pdf) { retry(n => n + 1); return; }
     setMessage("");
     setBusy(true);
     try {
-      const android = Capacitor.getPlatform() === "android";
-      async function saveNative(pdf: File) {
-        const { ZenithSteps } = await import("@/lib/steps/native");
-        const encoded = await dataURL(pdf);
-        const result = await ZenithSteps.saveDietPdf({base64: encoded.slice(encoded.indexOf(",") + 1)});
-        if (result?.downloads) setMessage("Diet plan saved to Downloads.");
-      }
-      if (android) {
+      if (Capacitor.getPlatform() === "android") {
         try {
-          await saveNative(file);
-          return;
+          const result = await ZenithSteps.saveDietPdf({ base64: pdf.base64 });
+          if (result?.downloads) setMessage("Diet plan saved to Downloads.");
         } catch {
-          if (!navigator.canShare?.({ files: [file] })) throw Error("Save failed");
+          setFallback(true);
         }
-      }
-      try {
-        if (navigator.share && navigator.canShare?.({ files: [file] })) {
-          await navigator.share({ files: [file], title: "Zenith Diet Plan" });
-          return;
-        }
-      } catch (error) {
-        if ((error as Error)?.name === "AbortError") return;
-        if (android) throw error;
-      }
-      if (Capacitor.isNativePlatform()) {
-        await saveNative(file);
         return;
       }
+      if (!browserOnly) {
+        try {
+          if (navigator.share && navigator.canShare?.({ files: [pdf.file] })) {
+            await navigator.share({ files: [pdf.file], title: "Zenith Diet Plan" });
+            return;
+          }
+        } catch (error) {
+          if ((error as Error)?.name === "AbortError") return;
+        }
+        if (Capacitor.isNativePlatform()) {
+          await ZenithSteps.saveDietPdf({ base64: pdf.base64 });
+          return;
+        }
+      }
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(file);
+      link.href = URL.createObjectURL(pdf.file);
       link.download = filename;
+      document.body.appendChild(link);
       link.click();
+      link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     } catch {
-      setMessage("Could not share this PDF. Please try again or open your diet plan in a browser.");
+      setMessage("Could not save the PDF. Please try again.");
     } finally {
       setBusy(false);
     }
   }
   return (
     <div>
-      <button type="button" disabled={busy || (!file && !message)} onClick={download} className={button}>
+      <button type="button" disabled={busy || (!pdf && !message)} onClick={download} className={button}>
         <Download size={16} />
-        {busy ? "Saving PDF…" : file ? "Download PDF" : message ? "Retry PDF" : "Preparing PDF…"}
+        {busy ? "Saving PDF..." : pdf ? "Download PDF" : message ? "Retry PDF" : "Preparing PDF..."}
       </button>
-      {message && <p role="alert" className="text-sm text-amber-100">{message}</p>}
+      {message && <p role="status" className="text-sm text-amber-100">{message}</p>}
+      {fallback && <BrowserDownload file={pdf?.file} />}
     </div>
   );
 }
