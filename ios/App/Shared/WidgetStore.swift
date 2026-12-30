@@ -49,3 +49,21 @@ enum ZenithWidgetStore {
     static var stepsMode: Bool { read("mode").flatMap { String(data: $0, encoding: .utf8) } == "steps" }
     static func clear() { SecItemDelete(query("snapshot") as CFDictionary) }
 }
+
+enum MealShortcut {
+    private static let key = "zenithMealLaunch"
+    static func enqueue(_ url: URL, defaults: UserDefaults = .standard) -> Bool {
+        guard url.scheme == "zenithfitness", let mode = url.host,
+              ["meal", "voice"].contains(mode) else { return false }
+        defaults.set(["mode": mode, "time": Date().timeIntervalSince1970], forKey: key)
+        return true
+    }
+
+    static func consume(defaults: UserDefaults = .standard) -> String {
+        guard let entry = defaults.dictionary(forKey: key) else { return "" }
+        defaults.removeObject(forKey: key)
+        guard let time = entry["time"] as? Double,
+              (0.0...45.0).contains(Date().timeIntervalSince1970 - time) else { return "" }
+        return entry["mode"] as? String ?? ""
+    }
+}

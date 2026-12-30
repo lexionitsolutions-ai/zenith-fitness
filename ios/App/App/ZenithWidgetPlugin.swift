@@ -8,9 +8,9 @@ public class ZenithWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "ZenithWidget"
     public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "consumeLaunch", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise)]
     @objc func consumeLaunch(_ call: CAPPluginCall) {
-        let mode = UserDefaults.standard.string(forKey: "zenithMealLaunch") ?? ""
-        UserDefaults.standard.removeObject(forKey: "zenithMealLaunch")
-        call.resolve(["mode": mode])
+        DispatchQueue.main.async {
+            call.resolve(["mode": MealShortcut.consume()])
+        }
     }
     @objc func update(_ call: CAPPluginCall) {
         guard let memberId = call.getString("memberId"), UUID(uuidString: memberId) != nil,

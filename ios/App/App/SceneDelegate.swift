@@ -7,6 +7,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
+        for context in connectionOptions.urlContexts {
+            if MealShortcut.enqueue(context.url) { break }
+        }
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = ZenithBridgeViewController()
         window?.makeKeyAndVisible()
@@ -15,6 +18,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        for context in URLContexts {
+            if MealShortcut.enqueue(context.url) { return }
+        }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 
