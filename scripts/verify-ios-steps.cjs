@@ -1,3 +1,4 @@
+process.env.CAPACITOR_SERVER_URL='http://localhost:8732/membership';
 // Configuration checks run on any OS; --build also compiles/tests on macOS.
 const fs = require('node:fs');
 const path = require('node:path');

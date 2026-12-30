@@ -42,3 +42,19 @@ xcrun simctl install "$device" "$out/Preview.app"
 xcrun simctl launch "$device" com.zenithfitness.widgetpreview
 sleep 4
 xcrun simctl io "$device" screenshot "$out/iphone-widget-native-preview.png"
+
+# Simulator-only URL delivery test, using the application's real JS bridge.
+node scripts/scene-fixture.cjs > "$out/routes.log" 2>&1 &
+server=$!
+trap 'kill "$server" || true; cat "$out/routes.log"' EXIT
+xcrun simctl install "$device" output/ios-steps-qa/DerivedData/Build/Products/Debug-iphonesimulator/App.app
+for mode in voice meal; do
+  xcrun simctl openurl "$device" "zenithfitness://$mode"
+  for attempt in {1..50}; do
+    grep -q "PASS $mode" "$out/routes.log" && break
+    sleep 1
+  done
+  grep -q "PASS $mode" "$out/routes.log"
+  xcrun simctl launch "$device" com.zenithfitness.widgetpreview
+  sleep 1
+done
