@@ -32,7 +32,7 @@ import WidgetKit
 SWIFT
 arch=$(uname -m)
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
-xcrun swiftc -sdk "$sdk" -target "$arch-apple-ios17.0-simulator" ios/App/Shared/WidgetStore.swift "$out/WidgetViews.swift" "$out/PreviewApp.swift" -o "$out/Preview.app/Preview"
+xcrun swiftc -sdk "$sdk" -target "$arch-apple-ios18.0-simulator" ios/App/Shared/WidgetStore.swift "$out/WidgetViews.swift" "$out/PreviewApp.swift" -o "$out/Preview.app/Preview"
 assets=output/ios-steps-qa/DerivedData/Build/Products/Debug-iphonesimulator/App.app/PlugIns/ZenithWidget.appex/Assets.car
 cp "$assets" "$out/Preview.app/Assets.car"
 device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;d=json.load(sys.stdin);print(next(v["udid"] for vs in d["devices"].values() for v in vs if v["name"].startswith("iPhone") and "Pro Max" in v["name"]))')
