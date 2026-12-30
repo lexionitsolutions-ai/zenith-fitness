@@ -1,5 +1,6 @@
 import SwiftUI
 import WidgetKit
+import ActivityKit
 import AppIntents
 
 enum ZenithMetric: String, AppEnum {
@@ -23,6 +24,7 @@ struct ZenithEntry: TimelineEntry {
     let date: Date
     let snapshot: ZenithWidgetSnapshot?
     let steps: Bool
+    var mealStatus: MealStatus? = nil
 }
 struct ZenithProvider: TimelineProvider {
     func placeholder(in context: Context) -> ZenithEntry {
@@ -33,14 +35,16 @@ struct ZenithProvider: TimelineProvider {
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<ZenithEntry>) -> Void) {
         let now = Date(), snapshot = ZenithWidgetStore.snapshot, steps = ZenithWidgetStore.stepsMode
+        let voice = MealStatus.current
         var dates = [now]
+        if let voice { dates.append(voice.expires) }
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "Asia/Kolkata")!
         if let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) { dates.append(midnight) }
         if let text = snapshot?.streakExpiresAt {
             let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             if let expiry = f.date(from: text), expiry >= now { dates.append(expiry.addingTimeInterval(1)) }
         }
-        completion(Timeline(entries: dates.sorted().map { ZenithEntry(date: $0, snapshot: snapshot, steps: steps) }, policy: .after(now.addingTimeInterval(1800))))
+        completion(Timeline(entries: dates.sorted().map { ZenithEntry(date: $0, snapshot: snapshot, steps: steps, mealStatus: $0 < (voice?.expires ?? now) ? voice : nil) }, policy: .after(now.addingTimeInterval(1800))))
     }
 }
 struct ZenithWidgetView: View {
@@ -135,39 +139,90 @@ struct CalorieView: View {
         let data = entry.snapshot
         let count = data?.calorieDate == entry.date.formatted(format) ? data?.calories : nil
         let goal = data?.calorieTarget ?? 0
-        VStack(alignment: .leading, spacing: family == .systemLarge ? 14 : 6) {
-            Text("ZENITH  /  CALORIES").font(.caption2.bold()).foregroundStyle(gold)
-            if family == .systemLarge {
-                ZStack {
-                    Circle().stroke(Color.white.opacity(0.12), lineWidth: 12)
-                    Circle().trim(from: 0, to: goal > 0 ? CGFloat(min(count ?? 0,goal)) / CGFloat(goal) : 0)
-                        .stroke(gold, style: StrokeStyle(lineWidth: 12, lineCap: .round)).rotationEffect(.degrees(-90))
-                    VStack {
-                        Text(count.map { String($0) } ?? "--").font(.system(size: 38,weight: .bold,design: .rounded))
-                        Text("kcal today").font(.caption)
-                    }
-                }.padding(8).frame(maxWidth: .infinity)
-            } else {
-            Text(count.map { String($0) + " kcal" } ?? "-- kcal")
-                .font(.title.bold()).lineLimit(1).minimumScaleFactor(0.65)
+        let large = family == .systemLarge
+        let small = family == .systemSmall
+        let state = entry.mealStatus?.status
+        let values = count == nil ? nil : data?.macroGrams
+        VStack(alignment: .leading, spacing: large ? 9 : 4) {
+            if !small {
+                Text("ZENITH  /  CALORIES").font(.caption2.bold()).foregroundStyle(gold)
             }
-            if let kcal = count, goal > 0 {
-                if family != .systemLarge { ProgressView(value: Double(min(kcal,goal)), total: Double(goal)).tint(gold) }
-                Text(data?.caloriesPending == true ? "Estimates pending" : String(abs(goal-kcal)) + (goal >= kcal ? " left of " : " over ") + String(goal))
-                    .font(.caption).minimumScaleFactor(0.7)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(count.map(String.init) ?? "--")
+                    .font(.system(size: large ? 38 : (small ? 21 : 25), weight: .bold, design: .rounded))
+                Text(goal > 0 ? "/ " + String(goal) + " kcal" : "kcal").font(.caption.bold())
+                if !small, let kcal = count, goal > 0 {
+                    Spacer(minLength: 2)
+                    Text(String(abs(goal-kcal)) + (goal >= kcal ? " left" : " over"))
+                        .font(.caption.bold()).foregroundStyle(gold)
+                }
+            }.lineLimit(1).minimumScaleFactor(0.65)
+            if goal > 0 {
+                ProgressView(value: Double(min(count ?? 0,goal)), total: Double(goal)).tint(gold)
+            }
+            if let values, values.count == 4 {
+                VStack(spacing: large ? 8 : 3) {
+                    HStack(spacing: 5) {
+                        nutrient("P", "Protein", values[0])
+                        nutrient("C", "Carbs", values[1])
+                    }
+                    HStack(spacing: 5) {
+                        nutrient("F", "Fat", values[2])
+                        nutrient("Fi", "Fibre", values[3])
+                    }
+                }
+                if large && (data?.macrosPartial == true || data?.caloriesPending == true) {
+                    Text("Partial estimates").font(.caption2).foregroundStyle(gold)
+                }
             } else {
-                Text(count == nil ? "Open Zenith to refresh" : "Logged today").font(.caption)
+                Text("Open Zenith to refresh").font(.caption).minimumScaleFactor(0.7)
             }
             if #available(iOSApplicationExtension 17.0, *) {
-                HStack {
-                    Link("+ Meal", destination: URL(string: "zenithfitness://meal")!)
-                    Spacer()
-                    Link("Voice", destination: URL(string: "zenithfitness://voice")!)
-                }.font(.caption.bold()).foregroundStyle(gold)
+                HStack(spacing: 6) {
+                    if let state {
+                        Label(state, systemImage: state == "Listening" ? "waveform" : (state == "Meal saved" ? "checkmark.circle.fill" : "clock"))
+                            .foregroundStyle(state == "Listening" ? Color.pink : Color.mint)
+                            .frame(maxWidth: .infinity, minHeight: 26)
+                    } else {
+                        Link(destination: URL(string:"zenithfitness://meal")!) {
+                            Text("+ Meal").frame(maxWidth: .infinity, minHeight: large ? 40 : 26)
+                                .background(gold.opacity(0.13), in: Capsule()).contentShape(Rectangle())
+                        }
+                    }
+                    if #available(iOSApplicationExtension 18.0, *), data?.voiceReady == true {
+                        if state != "Saving" {
+                            Button(intent: RecordZenithMeal(stop: state == "Listening")) {
+                                Label(state == "Listening" ? "Stop" : "Voice", systemImage: state == "Listening" ? "stop.fill" : "mic.fill")
+                                    .foregroundStyle(state == "Listening" ? Color.white : gold)
+                                    .frame(maxWidth: .infinity, minHeight: large ? 40 : 26)
+                                    .background(state == "Listening" ? Color.red : gold.opacity(0.13), in: Capsule())
+                            }.buttonStyle(.plain)
+                        }
+                    } else {
+                        Link(destination: URL(string:"zenithfitness://voice")!) {
+                            Label("Voice", systemImage: "mic.fill")
+                                .frame(maxWidth: .infinity, minHeight: large ? 40 : 26)
+                                .background(gold.opacity(0.13), in: Capsule()).contentShape(Rectangle())
+                        }
+                    }
+                }.font(.caption.bold()).foregroundStyle(gold).lineLimit(1).minimumScaleFactor(0.7)
             }
         }.foregroundStyle(.white).privacySensitive()
         .containerBackground(Color(red: 0.03, green: 0.12, blue: 0.09), for: .widget)
         .widgetURL(URL(string: "zenithfitness://meal"))
+    }
+    private func nutrient(_ short: String, _ name: String, _ amount: String) -> some View {
+        let compact = family == .systemSmall
+        let large = family == .systemLarge
+        return HStack(spacing: compact ? 2 : 4) {
+            Text(compact ? short : name).foregroundStyle(gold)
+            Text(amount + "g").monospacedDigit()
+        }
+        .font(.system(size: large ? 15 : (compact ? 10 : 12), weight: .semibold))
+        .lineLimit(1).minimumScaleFactor(0.65)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, large ? 8 : 0)
+        .accessibilityLabel(name + " " + amount + " grams")
     }
 }
 struct ZenithCalorieWidget: Widget {
@@ -178,10 +233,45 @@ struct ZenithCalorieWidget: Widget {
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
+@available(iOSApplicationExtension 18.0, *)
+struct ZenithMealActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: MealAttributes.self) { context in
+            HStack {
+                Image(systemName:"waveform").foregroundStyle(.mint)
+                Text(context.state.status).bold()
+                Spacer()
+                if context.state.status == "Listening" {
+                    Text(context.attributes.started, style: .timer).monospacedDigit().frame(width: 54)
+                    Button(intent: RecordZenithMeal(stop:true)) { Label("Stop",systemImage:"stop.fill") }
+                        .buttonStyle(.borderedProminent).tint(.red)
+                }
+            }.padding().activityBackgroundTint(Color(red:0.03,green:0.12,blue:0.09)).foregroundStyle(.white)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { Text("Zenith").foregroundStyle(.yellow) }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if context.state.status == "Listening" {
+                        Button(intent: RecordZenithMeal(stop:true)) { Label("Stop",systemImage:"stop.fill") }.tint(.red)
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) { Text(context.state.status) }
+            } compactLeading: {
+                Image(systemName:"waveform").foregroundStyle(.mint)
+            } compactTrailing: {
+                if context.state.status == "Listening" {
+                    Text(context.attributes.started, style:.timer).monospacedDigit().frame(width:44)
+                } else { Image(systemName:context.state.status == "Meal saved" ? "checkmark" : "ellipsis") }
+            } minimal: { Image(systemName:"mic.fill") }
+        }
+    }
+}
+
 @main
 struct ZenithWidgets: WidgetBundle {
     var body: some Widget {
         ZenithFitnessWidget()
         ZenithCalorieWidget()
+        if #available(iOSApplicationExtension 18.0, *) { ZenithMealActivity() }
     }
 }

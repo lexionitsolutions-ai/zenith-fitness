@@ -20,13 +20,13 @@ import WidgetKit
  var window: UIWindow?
  func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey:Any]?) -> Bool {
   let now=Date();let formatter=DateFormatter();formatter.dateFormat="yyyy-MM-dd";formatter.timeZone=TimeZone(identifier:"Asia/Kolkata")
-  let snapshot=ZenithWidgetSnapshot(memberId:"preview",streak:12,steps:8240,businessDate:formatter.string(from:now),updatedAt:"",streakExpiresAt:nil,calories:1116,calorieTarget:2250,calorieDate:formatter.string(from:now),caloriesPending:false)
+  let snapshot=ZenithWidgetSnapshot(memberId:"preview",streak:12,steps:8240,businessDate:formatter.string(from:now),updatedAt:"",streakExpiresAt:nil,calories:1116,calorieTarget:2250,calorieDate:formatter.string(from:now),caloriesPending:false,voiceReady:true,macroGrams:["64/145-160","130/235-250","24/60-65","12/30-35"],macrosPartial:false)
   let w=UIWindow(frame:UIScreen.main.bounds)
   let view=VStack(spacing:14){HStack(spacing:12){card(snapshot,.systemSmall,166,166,false);ZenithWidgetView(entry:ZenithEntry(date:now,snapshot:snapshot,steps:true),family:.systemSmall).padding(16).frame(width:166,height:166).background(Color(red:0.028,green:0.106,blue:0.079),in:RoundedRectangle(cornerRadius:24))};card(snapshot,.systemMedium,344,160,false);card(snapshot,.systemLarge,344,320,false)}.frame(maxWidth:.infinity,maxHeight:.infinity).background(Color(red:0.90,green:0.92,blue:0.89))
   w.rootViewController=UIHostingController(rootView:view);window=w;w.makeKeyAndVisible();return true
  }
  func card(_ data:ZenithWidgetSnapshot,_ family:WidgetFamily,_ width:CGFloat,_ height:CGFloat,_ steps:Bool)->some View {
-  CalorieView(family:family,entry:ZenithEntry(date:Date(),snapshot:data,steps:steps)).padding(16).frame(width:width,height:height).background(Color(red:0.028,green:0.106,blue:0.079),in:RoundedRectangle(cornerRadius:24))
+  CalorieView(family:family,entry:ZenithEntry(date:Date(),snapshot:data,steps:steps,mealStatus:family == .systemSmall ? nil : MealStatus(member:"preview",status:family == .systemMedium ? "Listening" : "Meal saved",date:Date()))).padding(16).frame(width:width,height:height).background(Color(red:0.028,green:0.106,blue:0.079),in:RoundedRectangle(cornerRadius:24))
  }
 }
 SWIFT

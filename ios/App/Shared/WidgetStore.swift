@@ -12,6 +12,9 @@ struct ZenithWidgetSnapshot: Codable {
     var calorieTarget: Int? = nil
     var calorieDate: String? = nil
     var caloriesPending: Bool? = nil
+    var voiceReady: Bool? = nil
+    var macroGrams: [String]? = nil
+    var macrosPartial: Bool? = nil
     func value(stepsMode: Bool, at date: Date) -> Int {
         if stepsMode {
             let format = DateFormatter(); format.dateFormat = "yyyy-MM-dd"; format.timeZone = TimeZone(identifier: "Asia/Kolkata"); format.locale = Locale(identifier: "en_US_POSIX")
@@ -47,7 +50,7 @@ enum ZenithWidgetStore {
     }
     static var snapshot: ZenithWidgetSnapshot? { read("snapshot").flatMap { try? JSONDecoder().decode(ZenithWidgetSnapshot.self, from: $0) } }
     static var stepsMode: Bool { read("mode").flatMap { String(data: $0, encoding: .utf8) } == "steps" }
-    static func clear() { SecItemDelete(query("snapshot") as CFDictionary) }
+    static func clear() { SecItemDelete(query("snapshot") as CFDictionary); SecItemDelete(query("mealStatus") as CFDictionary) }
 }
 
 enum MealShortcut {
@@ -67,3 +70,48 @@ enum MealShortcut {
         return entry["mode"] as? String ?? ""
     }
 }
+
+#if os(iOS)
+import ActivityKit
+import AppIntents
+
+@available(iOS 16.2, *)
+struct MealAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        var status: String
+    }
+    let started: Date
+}
+
+struct MealStatus: Codable {
+    let member: String
+    let status: String
+    let date: Date
+    var expires: Date { date.addingTimeInterval(status == "Listening" ? 32 : (status == "Saving" ? 45 : 20)) }
+    static var current: MealStatus? {
+        guard let data = ZenithWidgetStore.read("mealStatus"),
+              let value = try? JSONDecoder().decode(Self.self, from: data),
+              value.member == ZenithWidgetStore.snapshot?.memberId, value.expires > Date() else { return nil }
+        return value
+    }
+}
+
+@available(iOS 18.0, *)
+struct RecordZenithMeal: AudioRecordingIntent, LiveActivityIntent {
+    static var title: LocalizedStringResource = "Record a Zenith meal"
+    static var openAppWhenRun: Bool = false
+    static var isDiscoverable: Bool = false
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    @Parameter(title: "Stop and save") var stop: Bool
+    init() {}
+    init(stop: Bool) { self.stop = stop }
+    @MainActor func perform() async throws -> some IntentResult {
+        #if canImport(Capacitor)
+        if stop { await MealRecorder.shared.finish() }
+        else { await MealRecorder.shared.start() }
+        #endif
+        return .result()
+    }
+}
+
+#endif
