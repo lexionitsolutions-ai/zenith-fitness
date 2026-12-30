@@ -23,6 +23,24 @@ if (/Android/i.test(navigator.userAgent)) {
   tip.textContent = 'If this keeps happening, check for updates to Android System WebView and Chrome, then reopen Zenith.';
   document.querySelector('main').appendChild(tip);
 }
+// Only a bundled fallback page may redirect. Throttle across failed navigations.
+if (location.protocol === 'capacitor:' || location.hostname === 'localhost') {
+  const link = document.querySelector('a');
+  const retry = function () {
+    try {
+      const now = Date.now();
+      const last = Number(sessionStorage.getItem('zenithLastStartupRetry'));
+      if (now - last < 60000) return;
+      sessionStorage.setItem('zenithLastStartupRetry', String(now));
+      location.replace(link.href);
+    } catch (_) { /* Keep the manual recovery link when storage is unavailable. */ }
+  };
+  if (navigator.onLine) {
+    const timer = setTimeout(retry, 1800);
+    link.addEventListener('click', function () { clearTimeout(timer); });
+    window.addEventListener('pagehide', function () { clearTimeout(timer); }, {once:true});
+  }
+}
 if (navigator.onLine === false) {
   window.addEventListener('online', function () {
     location.replace(document.querySelector('a').href);

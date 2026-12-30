@@ -61,14 +61,19 @@ it("keeps the starting target distinct from maintenance and meal totals", () => 
   expect(doc).toContain("Chilla");
 });
 it("accepts matching names and corrects the pasted ID for display and storage", () => {
-  const prepared = preparePlan("• *Client Name:* Priya   Shah\n" + example, "ZF-78");
+  const prepared = preparePlan(
+    "• *Client Name:* Priya   Shah\n" + example,
+    "ZF-78",
+  );
   expect(planError(prepared.plan, " PRIYA shah ")).toBe("");
   expect(prepared.plan.id).toBe("ZF-78");
   expect(prepared.text).not.toContain("ZF-77");
 });
 it("requires a matching full name even when the ID matches", () => {
   expect(planError(parsePlan(example), "Priya Shah")).toContain("name");
-  expect(planError(parsePlan("Member Name: Priya Rao\n" + example), "Priya Shah")).toContain("name");
+  expect(
+    planError(parsePlan("Member Name: Priya Rao\n" + example), "Priya Shah"),
+  ).toContain("name");
 });
 it("formats free text without targets, weights, ID or timed meals", () => {
   const p = parsePlan("Name: Priya Shah\nMorning: Poha");
@@ -87,6 +92,48 @@ If hungry, shift fruit from breakfast.
 • Chana
 📊 *APPROXIMATE DAILY TOTAL*
 • Calories: 2,500–2,650 kcal`);
-  expect(p).toMatchObject({ weight: "65 kg", duration: "12 Weeks", target: "2,600 kcal" });
-  expect(p.meals.map(m => m.main)).toEqual([[], ["Banana"], ["Chana"]]);
+  expect(p).toMatchObject({
+    weight: "65 kg",
+    duration: "12 Weeks",
+    target: "2,600 kcal",
+  });
+  expect(p.meals.map((m) => m.main)).toEqual([[], ["Banana"], ["Chana"]]);
+});
+it("keeps the adjusted schedule separate from habits, water and weekly menus", () => {
+  const plan = parsePlan(`CURRENT EATING HABITS
+Breakfast - 10:10 AM
+Coffee
+5 FULL-DAY DIET PLAN WITH TIMINGS
+7:30 AM - WAKE-UP DRINK
+* Plain water
+10:10 AM - BREAKFAST
+Recommended Meal:
+* Poha - 70 g dry
+* Cooking oil - 1 teaspoon
+Approx. Calories: 700 kcal
+Healthy Alternatives:
+Option 1:
+* Eggs
+* Curd
+DAILY NUTRITION SUMMARY
+PORTION ADJUSTMENT FOR THE INITIAL 2,300 KCAL TARGET
+* Breakfast poha - Reduce from 70 g to 60 g dry weight.
+* Total cooking oil - Reduce from 5 teaspoons to 4 teaspoons across the day.
+* Breakfast - Approximately 665 kcal
+6 FOOD OPTIONS / EXCHANGE LIST
+Breakfast - Monday
+* Toast
+8:00-9:30 AM - 500 ml`);
+  expect(plan.meals).toHaveLength(2);
+  expect(plan.meals[1]).toMatchObject({
+    adjusted: true,
+    main: ["Poha - 60 g dry"],
+    energy: "665 kcal",
+    alternatives: ["Option 1: Eggs, Curd"],
+  });
+  expect(plan.guidance).toContain(
+    "Total cooking oil: 4 teaspoons across the day.",
+  );
+  expect(JSON.stringify(plan.sections)).toContain("Toast");
+  expect(JSON.stringify(dietDocument(plan, "logo"))).not.toContain("Monday");
 });

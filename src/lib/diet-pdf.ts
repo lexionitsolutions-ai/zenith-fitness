@@ -44,6 +44,8 @@ function table(
   };
 }
 export function dietDocument(p: DietPlan, logo: string): TDocumentDefinitions {
+  const compact = p.hasAdjustedMeals && p.meals.every((m) => m.main.length > 0);
+  const daily = compact ? p.meals.filter((m) => m.adjusted) : p.meals;
   const content: Content[] = [
     {
       table: {
@@ -104,11 +106,17 @@ export function dietDocument(p: DietPlan, logo: string): TDocumentDefinitions {
       [p.macros.map(([, v]) => v || "—")],
       ["*", "*", "*", "*"],
     ),
-    table(
-      ["Current weight", "Target weight", "Target duration"],
-      [[p.current || "—", p.weight || "—", p.duration || "—"]],
-      ["*", "*", "*"],
-    ),
+    !p.duration
+      ? table(
+          ["Current weight", "Target weight"],
+          [[p.current || "-", p.weight || "-"]],
+          ["*", "*"],
+        )
+      : table(
+          ["Current weight", "Target weight", "Target duration"],
+          [[p.current || "—", p.weight || "—", p.duration || "—"]],
+          ["*", "*", "*"],
+        ),
     {
       text: "Daily meals",
       bold: true,
@@ -116,18 +124,24 @@ export function dietDocument(p: DietPlan, logo: string): TDocumentDefinitions {
       fontSize: 16,
       margin: [0, 5, 0, 8],
     },
-    table(
-      ["Time", "Meal", "Energy", "Protein"],
-      p.meals.map((m) => [
-        m.time || (/post.workout/i.test(m.title) ? "After workout" : "—"),
-        m.title,
-        m.energy || "—",
-        m.protein || "—",
-      ]),
-      [106, "*", 76, 53],
-    ),
+    compact
+      ? table(
+          ["Time", "Meal", "Est. energy"],
+          daily.map((m) => [m.time, m.title, m.energy]),
+          [100, "*", 100],
+        )
+      : table(
+          ["Time", "Meal", "Energy", "Protein"],
+          p.meals.map((m) => [
+            m.time || (/post.workout/i.test(m.title) ? "After workout" : "—"),
+            m.title,
+            m.energy || "—",
+            m.protein || "—",
+          ]),
+          [106, "*", 76, 53],
+        ),
     {
-      text: "Portions and alternatives follow. For the full consultation, open Diet in the Zenith app.",
+      text: "For portions, see the next page. Open the full consultation in Zenith for alternatives and notes.",
       fontSize: 9,
       color: "#497063",
     },
@@ -145,124 +159,208 @@ export function dietDocument(p: DietPlan, logo: string): TDocumentDefinitions {
       { text: subtitle, color: "#4c695d", fontSize: 10, margin: [0, 0, 0, 15] },
     );
   }
-  const perPage = Math.max(4, Math.ceil(p.meals.length / 2));
-  for (let index = 0; index < p.meals.length; index += perPage) {
-    const batch = p.meals.slice(index, index + perPage);
-    startPage(
-      "Meals & alternatives",
-      batch.length +
-        " meals   /   " +
-        (batch[0].time || batch[0].title) +
-        "  –  " +
-        (batch[batch.length - 1].time || batch[batch.length - 1].title),
+  if (compact) {
+    content.push(
+      ...p.guidance.map((text) => ({
+        text,
+        fontSize: 10,
+        margin: [0, 2, 0, 2] as [number, number, number, number],
+      })),
     );
-    for (const meal of batch) {
-      const primary = meal.main.length ? meal.main : meal.notes;
-      content.push(
-        {
-          text: [meal.time, meal.title].filter(Boolean).join("    /    "),
-          fontSize: 11,
-          bold: true,
-          color: green,
-          margin: [0, 4, 0, 5],
-        },
-        table(
-          ["Food & portion", "Alternatives"],
-          [
-            [
-              primary.join("\n"),
-              meal.alternatives.map((s) => "• " + s).join("\n") || "—",
-            ],
-          ],
-          ["*", "*"],
-        ),
-      );
-      if (meal.notes.length && meal.main.length)
-        content.push({
-          text: meal.notes.join(" "),
-          fontSize: 9,
-          color: "#3d6656",
-          margin: [0, -6, 0, 9],
-        });
+    startPage(
+      "Daily portions",
+      "Use the adjusted portions below. For alternatives and precautions, see the full plan in Zenith.",
+    );
+    for (const m of daily) {
+      content.push({
+        unbreakable: true,
+        stack: [
+          {
+            text: [m.time, m.title].filter(Boolean).join("   /   "),
+            bold: true,
+            color: green,
+            fontSize: 11,
+            margin: [0, 8, 0, 3],
+          },
+          { text: m.main.join("  •  "), fontSize: 10.5 },
+          ...m.notes
+            .filter((n) =>
+              /^(optional according|routine bedtime|if a protein shake|do not automatically)/i.test(
+                n,
+              ),
+            )
+            .map((text) => ({ text, color: green, fontSize: 9 })),
+        ],
+      });
     }
-  }
-  const all = p.sections.flatMap((s) => s.lines);
-  const checklistAt = all.findIndex((l) => /daily fitness checklist/i.test(l));
-  const checklist =
-    checklistAt < 0
-      ? []
-      : all
-          .slice(checklistAt + 1, checklistAt + 9)
-          .filter((l) => l.length < 115);
-  const progress =
-    p.sections.find((s) => /weekly progress/i.test(s.title))?.lines || [];
-  const tracker = progress.filter(
-    (l) =>
-      /^check your weight|^compare your weekly|^record the following|^take front/i.test(
-        l,
-      ) && !l.endsWith(":"),
-  );
-  const measures = all
-    .filter((l) =>
-      /^(?:• )?(?:water|food allergies|doctor restrictions|diet type|recommended sleep|target sleep):/i.test(
-        l,
-      ),
-    )
-    .map((l) => l.replace(/^• /, ""));
-  const disclaimer = p.sections.find((s) => /disclaimer/i.test(s.title))
-    ?.lines[0];
-  if (checklist.length || tracker.length || measures.length || disclaimer) {
-    startPage(
-      "Daily routine & progress",
-      "Key reminders from your consultation",
-    );
-    if (measures.length)
-      content.push(
-        table(
-          ["Focus", "Your plan"],
-          measures
-            .slice(0, 5)
-            .map((line) => [
-              line.split(":")[0],
-              line.slice(line.indexOf(":") + 1).trim(),
-            ]),
-          [135, "*"],
-        ),
-      );
-    if (checklist.length)
-      content.push(
-        table(
-          ["Daily checklist", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-          checklist.map((line) => [
-            line.replace(/^• /, ""),
-            ...Array(7).fill(""),
-          ]),
-          ["*", 24, 24, 24, 24, 24, 24, 24],
-        ),
-      );
-    if (tracker.length)
+    if (p.guidance.some((n) => /cooking oil/i.test(n)))
+      content.push({
+        text: p.guidance.find((n) => /cooking oil/i.test(n))!,
+        bold: true,
+        color: green,
+        margin: [0, 10, 0, 3],
+      });
+    const extras = p.meals.filter((m) => !m.adjusted);
+    if (extras.length)
       content.push(
         {
-          text: "Track your progress",
+          text: "Water, workout notes and optional items",
+          fontSize: 13,
           bold: true,
           color: green,
-          fontSize: 14,
-          margin: [0, 4, 0, 6],
+          margin: [0, 12, 0, 5],
         },
-        ...tracker
-          .slice(0, 3)
-          .map((text) => ({
+        table(
+          ["Time", "Guidance"],
+          extras.map((m) => [
+            m.time,
+            [
+              m.title,
+              ...m.main,
+              ...m.notes.filter((n) =>
+                /^(optional according|routine bedtime|if a protein shake|do not automatically)/i.test(
+                  n,
+                ),
+              ),
+            ].join("  •  "),
+          ]),
+          [75, "*"],
+        ),
+      );
+    content.push({
+      text: "Read the precautions in your full consultation before starting. Optional items are separate from the daily estimate.",
+      fontSize: 9,
+      margin: [0, 6, 0, 0],
+    });
+  } else {
+    const perPage = Math.max(4, Math.ceil(p.meals.length / 2));
+    for (let index = 0; index < p.meals.length; index += perPage) {
+      const batch = p.meals.slice(index, index + perPage);
+      startPage(
+        "Meals & alternatives",
+        batch.length +
+          " meals   /   " +
+          (batch[0].time || batch[0].title) +
+          "  –  " +
+          (batch[batch.length - 1].time || batch[batch.length - 1].title),
+      );
+      for (const meal of batch) {
+        const primary = meal.main.length ? meal.main : meal.notes;
+        content.push(
+          {
+            text: [meal.time, meal.title].filter(Boolean).join("    /    "),
+            fontSize: 11,
+            bold: true,
+            color: green,
+            margin: [0, 4, 0, 5],
+          },
+          table(
+            ["Food & portion", "Alternatives"],
+            [
+              [
+                primary.join("\n"),
+                meal.alternatives.map((s) => "• " + s).join("\n") || "—",
+              ],
+            ],
+            ["*", "*"],
+          ),
+        );
+        if (meal.notes.length && meal.main.length)
+          content.push({
+            text: meal.notes.join(" "),
+            fontSize: 9,
+            color: "#3d6656",
+            margin: [0, -6, 0, 9],
+          });
+      }
+    }
+    const all = p.sections.flatMap((s) => s.lines);
+    const checklistAt = all.findIndex((l) =>
+      /daily fitness checklist/i.test(l),
+    );
+    const checklist =
+      checklistAt < 0
+        ? []
+        : all
+            .slice(checklistAt + 1, checklistAt + 9)
+            .filter((l) => l.length < 115);
+    const progress =
+      p.sections.find((s) => /weekly progress/i.test(s.title))?.lines || [];
+    const tracker = progress.filter(
+      (l) =>
+        /^check your weight|^compare your weekly|^record the following|^take front/i.test(
+          l,
+        ) && !l.endsWith(":"),
+    );
+    const measures = all
+      .filter((l) =>
+        /^(?:• )?(?:water|food allergies|doctor restrictions|diet type|recommended sleep|target sleep):/i.test(
+          l,
+        ),
+      )
+      .map((l) => l.replace(/^• /, ""));
+    const disclaimer = p.sections.find((s) => /disclaimer/i.test(s.title))
+      ?.lines[0];
+    if (checklist.length || tracker.length || measures.length || disclaimer) {
+      startPage(
+        "Daily routine & progress",
+        "Key reminders from your consultation",
+      );
+      if (measures.length)
+        content.push(
+          table(
+            ["Focus", "Your plan"],
+            measures
+              .slice(0, 5)
+              .map((line) => [
+                line.split(":")[0],
+                line.slice(line.indexOf(":") + 1).trim(),
+              ]),
+            [135, "*"],
+          ),
+        );
+      if (checklist.length)
+        content.push(
+          table(
+            [
+              "Daily checklist",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat",
+              "Sun",
+            ],
+            checklist.map((line) => [
+              line.replace(/^• /, ""),
+              ...Array(7).fill(""),
+            ]),
+            ["*", 24, 24, 24, 24, 24, 24, 24],
+          ),
+        );
+      if (tracker.length)
+        content.push(
+          {
+            text: "Track your progress",
+            bold: true,
+            color: green,
+            fontSize: 14,
+            margin: [0, 4, 0, 6],
+          },
+          ...tracker.slice(0, 3).map((text) => ({
             text,
             margin: [0, 0, 0, 4] as [number, number, number, number],
           })),
-      );
-    if (disclaimer)
-      content.push({
-        text: disclaimer,
-        fontSize: 9,
-        color: "#50665e",
-        margin: [0, 10, 0, 0],
-      });
+        );
+      if (disclaimer)
+        content.push({
+          text: disclaimer,
+          fontSize: 9,
+          color: "#50665e",
+          margin: [0, 10, 0, 0],
+        });
+    }
   }
   return {
     info: {
@@ -294,12 +392,19 @@ export function dietDocument(p: DietPlan, logo: string): TDocumentDefinitions {
       margin: [38, 15, 38, 0],
     }),
     pageBreakBefore: (node, next) => !!node.headlineLevel && next.length === 0,
-    content: p.meals.length ? content : [
-      content[0],
-      ...p.sections.flatMap((section): Content[] => [
-        { text: section.title, bold: true, color: green, margin: [0, 12, 0, 6] },
-        ...section.lines.map((text) => ({ text })),
-      ]),
-    ],
+    content: p.meals.length
+      ? content
+      : [
+          content[0],
+          ...p.sections.flatMap((section): Content[] => [
+            {
+              text: section.title,
+              bold: true,
+              color: green,
+              margin: [0, 12, 0, 6],
+            },
+            ...section.lines.map((text) => ({ text })),
+          ]),
+        ],
   };
 }
