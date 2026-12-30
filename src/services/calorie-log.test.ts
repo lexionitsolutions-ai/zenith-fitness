@@ -11,7 +11,17 @@ vi.mock("./diet-request", () => ({
 vi.mock("@/lib/database/prisma", () => ({
   prisma: { ptPlan: { findFirst: mocks.log } },
 }));
-import { calorieSnapshot, loggingAccess } from "./calorie-log";
+import { calorieSnapshot, loggingAccess, intake } from "./calorie-log";
+it.each([
+  "Suggested Starting Intake: 2,150 kcal/day.",
+  "Suggested Initial Calorie Intake:\nApproximately 2150 kcal/day",
+  "Suggested starting point:\n\n2150 kcal/day",
+  "▪️ Initial Daily Calories: Approximately 2,150 kcal",
+  "🎯 *Recommended Starting Target: 2150 kcal/day*",
+  "Initial Nutrition Target: 2150 kcal",
+])("assigns the daily intake from %s", (label) => {
+  expect(intake("Estimated Maintenance: 2600 kcal/day\nDaily Calorie Target: 2100–2200 kcal\n" + label)).toBe(2150);
+});
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.plan.mockResolvedValue({ plan: "Target Calorie Intake: 2,150 kcal" });

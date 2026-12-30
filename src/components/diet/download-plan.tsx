@@ -62,6 +62,21 @@ export function DownloadPlan({ plan }: { plan: DietPlan }) {
     setMessage("");
     setBusy(true);
     try {
+      const android = Capacitor.getPlatform() === "android";
+      async function saveNative(pdf: File) {
+        const { ZenithSteps } = await import("@/lib/steps/native");
+        const encoded = await dataURL(pdf);
+        const result = await ZenithSteps.saveDietPdf({base64: encoded.slice(encoded.indexOf(",") + 1)});
+        if (result?.downloads) setMessage("Diet plan saved to Downloads.");
+      }
+      if (android) {
+        try {
+          await saveNative(file);
+          return;
+        } catch {
+          if (!navigator.canShare?.({ files: [file] })) throw Error("Save failed");
+        }
+      }
       try {
         if (navigator.share && navigator.canShare?.({ files: [file] })) {
           await navigator.share({ files: [file], title: "Zenith Diet Plan" });
@@ -69,11 +84,10 @@ export function DownloadPlan({ plan }: { plan: DietPlan }) {
         }
       } catch (error) {
         if ((error as Error)?.name === "AbortError") return;
+        if (android) throw error;
       }
       if (Capacitor.isNativePlatform()) {
-        const { ZenithSteps } = await import("@/lib/steps/native");
-        const encoded = await dataURL(file);
-        await ZenithSteps.saveDietPdf({base64: encoded.slice(encoded.indexOf(",") + 1)});
+        await saveNative(file);
         return;
       }
       const link = document.createElement("a");
@@ -91,7 +105,7 @@ export function DownloadPlan({ plan }: { plan: DietPlan }) {
     <div>
       <button type="button" disabled={busy || (!file && !message)} onClick={download} className={button}>
         <Download size={16} />
-        {file ? "Download PDF" : message ? "Retry PDF" : "Preparing PDF?"}
+        {busy ? "Saving PDF…" : file ? "Download PDF" : message ? "Retry PDF" : "Preparing PDF…"}
       </button>
       {message && <p role="alert" className="text-sm text-amber-100">{message}</p>}
     </div>

@@ -55,10 +55,19 @@ export function parsePlan(text: string) {
   const macro =
     sections.find((s) => /MACRONUTRIENT|MACRO TARGET/i.test(s.title))?.lines ??
     lines;
-  const target =
-    value(
-      "(?:(?:starting|initial) )?(?:daily )?calorie target|target calories|(?:target |daily |target daily )?calorie intake",
-    ) || value("total calories", macro);
+  // A plan may put the suggested intake on the line after its label.
+  const targetLabel = /^(?:• )?(?:(?:suggested|recommended) )?(?:(?:starting|initial) (?:point|intake|target|nutrition target)|(?:(?:starting|initial) )?(?:(?:daily )?calorie target|daily calories|target calories|(?:target |daily |target daily )?calorie intake)):\s*(.*)$/i;
+  let target = "";
+  for (const [index, line] of lines.entries()) {
+    const match = line.match(targetLabel);
+    if (!match) continue;
+    const amount = (match[1] || lines[index + 1] || "").match(measure)?.[0];
+    if (amount && /kcal$/i.test(amount)) {
+      target = amount;
+      if (!/[-–—]/.test(amount)) break;
+    }
+  }
+  target ||= value("total calories", macro);
   const maintenance = value("(?:estimated )?maintenance calories");
   const macros = [
     ["Protein", value("protein", macro)],

@@ -92,11 +92,64 @@ public class ZenithStepsPlugin extends Plugin {
         return data;
     }
     @PluginMethod public void saveDietPdf(PluginCall call) {
+        byte[] bytes;
+        try {
+            bytes = dietPdf(call);
+        } catch (Exception error) {
+            call.reject("Invalid PDF.");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            android.content.ContentResolver resolver = getContext().getContentResolver();
+            Uri uri = null;
+            try {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, "Zenith-Diet-Plan.pdf");
+                values.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+                values.put(MediaStore.Downloads.IS_PENDING, 1);
+                uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) throw new java.io.IOException("Downloads unavailable");
+                writePdf(uri, bytes);
+                values.clear();
+                values.put(MediaStore.Downloads.IS_PENDING, 0);
+                if (resolver.update(uri, values, null, null) != 1)
+                    throw new java.io.IOException("Could not publish PDF");
+                JSObject response = new JSObject();
+                response.put("downloads", true);
+                call.resolve(response);
+                return;
+            } catch (Exception error) {
+                if (uri != null) {
+                    try { resolver.delete(uri, null, null); }
+                    catch (RuntimeException ignored) { /* Pending entries expire automatically. */ }
+                }
+            }
+        }
         Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/pdf")
             .putExtra(Intent.EXTRA_TITLE, "Zenith-Diet-Plan.pdf");
-        startActivityForResult(call, picker, "writeDietPdf");
+        try {
+            startActivityForResult(call, picker, "writeDietPdf");
+        } catch (RuntimeException error) {
+            call.reject("No PDF save location available.");
+        }
+    }
+
+    private byte[] dietPdf(PluginCall call) throws Exception {
+        String encoded = call.getString("base64", "");
+        if (encoded.length() > 16000000) throw new Exception("PDF too large");
+        byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
+        if (bytes.length < 5 || !new String(bytes, 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-"))
+            throw new Exception("Invalid document");
+        return bytes;
+    }
+
+    private void writePdf(Uri target, byte[] bytes) throws java.io.IOException {
+        try (OutputStream out = getContext().getContentResolver().openOutputStream(target, "w")) {
+            if (out == null) throw new java.io.IOException("No storage available");
+            out.write(bytes);
+        }
     }
 
     @com.getcapacitor.annotation.ActivityCallback
@@ -107,17 +160,9 @@ public class ZenithStepsPlugin extends Plugin {
             return;
         }
         try {
-            String encoded = call.getString("base64", "");
-            if (encoded.length() > 16000000) throw new Exception("PDF too large");
-            byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
-            if (bytes.length < 5 || !new String(bytes, 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-"))
-                throw new Exception("Invalid document");
             Uri target = result.getData().getData();
             if (target == null) throw new Exception("No location selected");
-            try (OutputStream out = getContext().getContentResolver().openOutputStream(target, "wt")) {
-                if (out == null) throw new Exception("No storage available");
-                out.write(bytes);
-            }
+            writePdf(target, dietPdf(call));
             call.resolve();
         } catch (Exception error) { call.reject("Unable to save the PDF."); }
     }
