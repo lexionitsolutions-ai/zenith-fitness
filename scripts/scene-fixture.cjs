@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import {WidgetSync} from "./src/components/dashboard/widget-sync";
 import {supportsMealRecording} from "./src/app/diet-logging/recording-support";
 createRoot(document.getElementById("root")).render(<WidgetSync/>)
+fetch("/platform/"+window.Capacitor?.getPlatform());
 if(location.pathname==="/diet-logging" && location.hash==="#log-meal"){
   if(location.search==="?voice=1"){fetch("/pass/voice");fetch("/microphone-supported/"+supportsMealRecording())}
   if(location.search==="?voice=0")fetch("/pass/meal")

@@ -1,4 +1,4 @@
-process.env.CAPACITOR_SERVER_URL='http://127.0.0.1:8732/membership';
+process.env.CAPACITOR_SERVER_URL='http://127.0.0.1:8732';
 // Configuration checks run on any OS; --build also compiles/tests on macOS.
 const fs = require('node:fs');
 const path = require('node:path');
